@@ -28,6 +28,7 @@
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="queue"><span>≡</span><b>Queue</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="activity"><span>◌</span><b>Activity</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="connection"><span>⇄</span><b>Connection</b></button>
+                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="providers"><span>⚡</span><b>Providers</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="settings"><span>⚙</span><b>Settings</b></button>
                     <div class="kesatria-sidebar-footer">
                         <span>Ctrl/⌘ + K</span>
@@ -125,6 +126,31 @@
                             <label class="kesatria-field is-wide"><span>Session ID</span><div class="kesatria-field-row"><input id="kesatria-session-id" type="text" readonly><button id="kesatria-reset-session" type="button" class="kesatria-secondary-button">Regenerate</button></div></label>
                         </div>
                         <div class="kesatria-form-actions"><button id="kesatria-test-bridge" type="button" class="kesatria-secondary-button">Test connection</button><button id="kesatria-save-settings" type="button" class="kesatria-primary-button">Save connection</button></div>
+                    </section>
+
+                    <section class="kesatria-page" data-kesatria-page="providers">
+                        <div class="kesatria-page-heading is-row">
+                            <div><span class="kesatria-eyebrow">LLM PROVIDERS</span><h3>Model Providers</h3><p>Manage saved providers for agent runs and chat.</p></div>
+                            <button id="kesatria-add-provider" type="button" class="kesatria-primary-button">Add provider</button>
+                        </div>
+
+                        <div id="kesatria-provider-list" class="kesatria-provider-list"></div>
+
+                        <div id="kesatria-provider-form" class="kesatria-provider-form" style="display:none">
+                            <h4 id="kesatria-provider-form-title">Add Provider</h4>
+                            <div class="kesatria-form-grid">
+                                <label class="kesatria-field"><span>Type</span><select id="kesatria-provider-type"><option value="openai-compat">OpenAI-compatible</option><option value="sillytavern">SillyTavern (active preset)</option><option value="gemini">Google Gemini</option><option value="hermes-bridge">Hermes Terminal</option></select></label>
+                                <label class="kesatria-field"><span>Name</span><input id="kesatria-provider-name" type="text" placeholder="VansRouter"></label>
+                                <label class="kesatria-field is-wide" data-provider-field="baseUrl"><span>Base URL</span><input id="kesatria-provider-baseurl" type="url" placeholder="http://127.0.0.1:20128/v1"></label>
+                                <label class="kesatria-field is-wide" data-provider-field="apiKey"><span>API Key</span><input id="kesatria-provider-apikey" type="password" placeholder="sk-..." autocomplete="new-password"></label>
+                                <label class="kesatria-field" data-provider-field="defaultModel"><span>Default Model</span><input id="kesatria-provider-model" type="text" placeholder="ax/glm-5.2"></label>
+                            </div>
+                            <div class="kesatria-form-actions">
+                                <button id="kesatria-provider-cancel" type="button" class="kesatria-secondary-button">Cancel</button>
+                                <button id="kesatria-provider-test" type="button" class="kesatria-secondary-button">Test</button>
+                                <button id="kesatria-provider-save" type="button" class="kesatria-primary-button">Save provider</button>
+                            </div>
+                        </div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="settings">

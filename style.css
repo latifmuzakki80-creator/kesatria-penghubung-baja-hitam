@@ -534,3 +534,69 @@ dialog.kesatria-modal-overlay::backdrop {
     .kesatria-sheet-card { max-height: calc(100dvh - 20px); overflow: auto; }
     .kesatria-result-panel { width: 100dvw !important; height: 100dvh !important; }
 }
+
+/* Providers tab */
+.kesatria-provider-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.kesatria-provider-card {
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    padding: 16px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-provider-card.is-default {
+    border-color: var(--kesatria-accent, #7c3aed);
+    background: var(--kesatria-surface-hover, #22223a);
+}
+
+.kesatria-provider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.kesatria-provider-header h4 {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kesatria-provider-header small {
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 12px;
+}
+
+.kesatria-badge {
+    background: var(--kesatria-accent, #7c3aed);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.kesatria-provider-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.kesatria-provider-form {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-provider-form h4 {
+    margin: 0 0 16px 0;
+    font-size: 16px;
+}

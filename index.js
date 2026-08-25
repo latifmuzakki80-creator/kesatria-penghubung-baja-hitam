@@ -18,6 +18,7 @@ import { ActionQueue } from './src/core/action-queue.js';
 import { StateStore } from './src/core/state-store.js';
 import { BridgeClient } from './src/adapters/bridge-client.js';
 import { SillyTavernAdapter } from './src/adapters/sillytavern-adapter.js';
+import { ProviderRegistry } from './src/core/providers/registry.js';
 
 const EXTENSION_KEY = 'kesatria';
 const EXTENSION_NAME = 'kesatria-penghubung-baja-hitam';
@@ -51,6 +52,8 @@ const defaultSettings = {
         'generation.stop': true,
         'system.save': true,
     },
+    providers: [],
+    activeProviderId: null,
 };
 
 const runtime = new StateStore({
@@ -70,6 +73,7 @@ let registry;
 let queue;
 let bridge;
 let sillyTavern;
+let providerRegistry;
 let pendingDialogAction = null;
 let initializePromise = null;
 let interfaceObserver = null;
@@ -788,6 +792,153 @@ function resetSession() {
     showToast('New session ID generated', 'success');
 }
 
+function renderProviders() {
+    const container = document.getElementById('kesatria-provider-list');
+    if (!container) return;
+
+    const providers = providerRegistry?.list() || [];
+
+    container.innerHTML = providers.map(provider => `
+        <article class="kesatria-provider-card ${provider.isDefault ? 'is-default' : ''}">
+            <div class="kesatria-provider-header">
+                <div>
+                    <h4>${escapeHtml(provider.name)}</h4>
+                    <small>${escapeHtml(provider.type)} ${provider.defaultModel ? `· ${escapeHtml(provider.defaultModel)}` : ''}</small>
+                </div>
+                ${provider.isDefault ? '<span class="kesatria-badge">DEFAULT</span>' : ''}
+            </div>
+            <div class="kesatria-provider-actions">
+                <button type="button" class="kesatria-secondary-button" data-provider-test="${escapeHtml(provider.id)}">Test</button>
+                ${!provider.isDefault ? `<button type="button" class="kesatria-secondary-button" data-provider-set-default="${escapeHtml(provider.id)}">Set default</button>` : ''}
+                <button type="button" class="kesatria-icon-button is-danger" data-provider-delete="${escapeHtml(provider.id)}">✕</button>
+            </div>
+        </article>
+    `).join('') || '<div class="kesatria-empty">No providers saved yet.</div>';
+
+    container.querySelectorAll('[data-provider-test]').forEach(btn =>
+        btn.addEventListener('click', () => testProvider(btn.dataset.providerTest))
+    );
+    container.querySelectorAll('[data-provider-set-default]').forEach(btn =>
+        btn.addEventListener('click', () => setDefaultProvider(btn.dataset.providerSetDefault))
+    );
+    container.querySelectorAll('[data-provider-delete]').forEach(btn =>
+        btn.addEventListener('click', () => deleteProvider(btn.dataset.providerDelete))
+    );
+}
+
+let editingProviderId = null;
+
+function showProviderForm() {
+    editingProviderId = null;
+    document.getElementById('kesatria-provider-form').style.display = 'block';
+    document.getElementById('kesatria-provider-form-title').textContent = 'Add Provider';
+    document.getElementById('kesatria-provider-type').value = 'openai-compat';
+    document.getElementById('kesatria-provider-name').value = '';
+    document.getElementById('kesatria-provider-baseurl').value = '';
+    document.getElementById('kesatria-provider-apikey').value = '';
+    document.getElementById('kesatria-provider-model').value = '';
+    updateProviderFormFields();
+}
+
+function hideProviderForm() {
+    document.getElementById('kesatria-provider-form').style.display = 'none';
+    editingProviderId = null;
+}
+
+function updateProviderFormFields() {
+    const type = document.getElementById('kesatria-provider-type').value;
+    const baseUrlField = document.querySelector('[data-provider-field="baseUrl"]');
+    const apiKeyField = document.querySelector('[data-provider-field="apiKey"]');
+    const modelField = document.querySelector('[data-provider-field="defaultModel"]');
+
+    if (type === 'sillytavern' || type === 'hermes-bridge') {
+        baseUrlField.style.display = 'none';
+        apiKeyField.style.display = 'none';
+        modelField.style.display = 'none';
+    } else {
+        baseUrlField.style.display = '';
+        apiKeyField.style.display = '';
+        modelField.style.display = '';
+    }
+}
+
+async function saveProviderForm() {
+    const type = document.getElementById('kesatria-provider-type').value;
+    const name = document.getElementById('kesatria-provider-name').value.trim();
+    const baseUrl = document.getElementById('kesatria-provider-baseurl').value.trim();
+    const apiKey = document.getElementById('kesatria-provider-apikey').value.trim();
+    const defaultModel = document.getElementById('kesatria-provider-model').value.trim();
+
+    if (!name) {
+        showToast('Provider name is required', 'error');
+        return;
+    }
+
+    try {
+        if (editingProviderId) {
+            providerRegistry.update(editingProviderId, { name, type, baseUrl, apiKey, defaultModel });
+            showToast('Provider updated', 'success');
+        } else {
+            providerRegistry.add({ name, type, baseUrl, apiKey, defaultModel });
+            showToast('Provider added', 'success');
+        }
+        hideProviderForm();
+        renderProviders();
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+async function testProviderForm() {
+    const type = document.getElementById('kesatria-provider-type').value;
+    const baseUrl = document.getElementById('kesatria-provider-baseurl').value.trim();
+    const apiKey = document.getElementById('kesatria-provider-apikey').value.trim();
+
+    try {
+        showToast('Testing connection…', 'info');
+        const tempId = `temp-${Date.now()}`;
+        providerRegistry.add({ id: tempId, name: 'Test', type, baseUrl, apiKey });
+        const result = await providerRegistry.test(tempId);
+        providerRegistry.remove(tempId);
+        showToast(`Connected (${result.latency}ms)`, 'success');
+        showResult('Provider Test', result);
+    } catch (error) {
+        showToast(`Test failed: ${error.message}`, 'error');
+    }
+}
+
+async function testProvider(providerId) {
+    try {
+        showToast('Testing provider…', 'info');
+        const result = await providerRegistry.test(providerId);
+        showToast(`Connected (${result.latency}ms)`, 'success');
+        showResult('Provider Test', result);
+    } catch (error) {
+        showToast(`Test failed: ${error.message}`, 'error');
+    }
+}
+
+function setDefaultProvider(providerId) {
+    try {
+        providerRegistry.setActive(providerId);
+        renderProviders();
+        showToast('Default provider updated', 'success');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
+function deleteProvider(providerId) {
+    if (!confirm('Delete this provider?')) return;
+    try {
+        providerRegistry.remove(providerId);
+        renderProviders();
+        showToast('Provider deleted', 'success');
+    } catch (error) {
+        showToast(error.message, 'error');
+    }
+}
+
 function setupLauncherDrag() {
     const launcher = document.getElementById('kesatria-launcher');
     if (!launcher) return;
@@ -965,6 +1116,13 @@ function setupUiEvents() {
     document.getElementById('kesatria-save-policy')?.addEventListener('click', saveFormSettings);
     document.getElementById('kesatria-reset-session')?.addEventListener('click', resetSession);
     document.getElementById('kesatria-clear-queue')?.addEventListener('click', () => queue.clearCompleted());
+
+    // Providers tab
+    document.getElementById('kesatria-add-provider')?.addEventListener('click', showProviderForm);
+    document.getElementById('kesatria-provider-cancel')?.addEventListener('click', hideProviderForm);
+    document.getElementById('kesatria-provider-save')?.addEventListener('click', saveProviderForm);
+    document.getElementById('kesatria-provider-test')?.addEventListener('click', testProviderForm);
+    document.getElementById('kesatria-provider-type')?.addEventListener('change', updateProviderFormFields);
     document.getElementById('kesatria-clear-activity')?.addEventListener('click', () => {
         runtime.update({ activity: [] });
         renderActivity([]);
@@ -1021,6 +1179,16 @@ async function initializeInternal() {
         reloadCurrentChat,
     });
 
+    providerRegistry = new ProviderRegistry({
+        getSettings: () => settings(),
+        saveSettings,
+        dependencies: {
+            generateQuietPrompt,
+            getContext,
+            bridgeClient: bridge,
+        },
+    });
+
     registerActions();
     createQueue();
     createBridge();
@@ -1043,6 +1211,7 @@ async function initializeInternal() {
     renderBridgeState();
     refreshContextDisplay();
     renderOverview();
+    renderProviders();
     ensureInterfaceMounted();
     bindDirectOpenControls();
 
