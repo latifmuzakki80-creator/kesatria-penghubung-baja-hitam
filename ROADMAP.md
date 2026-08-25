@@ -59,9 +59,12 @@ Fondasi. Model bisa dipilih & disimpan.
 - [ ] Batas anti-loop: 1 run = 1 kirim pesan, berhenti. Lanjut manual atau run baru.
 - [ ] Aksi `lorebook.read` — baca world info aktif via `getContext()`
 - [ ] Aksi `lorebook.search <keyword>`
-- [ ] Aksi `preset.read` — baca sampler settings + instruct/preset aktif
+- [ ] Aksi `preset.read` — baca sampler settings + instruct/preset aktif (temperature, top_p, top_k, max_tokens, dll)
+- [ ] Aksi `preset.apply` (butuh approval scope) — tulis/apply preset baru atau modifikasi yang aktif; model boleh usulkan preset sendiri saat butuh hasil khusus
+- [ ] Aksi `group.info` — baca daftar member group chat aktif (nama, avatar, siapa yang sedang "speaking"), bukan cuma `name2` tunggal
+- [ ] Group-aware send: `chat.send_as_character` terima param `characterName` untuk pilih member group mana yang bicara
 - [ ] Aksi `character.create` (butuh approval scope)
-- [ ] Aksi `chat_metadata.read` — author's note, depth prompts
+- [ ] Aksi `chat_metadata.read` — author's note, depth prompts, chat lore
 
 ## Fase 4 — Permission Request Queue (Satpam Lokal)
 
