@@ -19,6 +19,8 @@ import { StateStore } from './src/core/state-store.js';
 import { BridgeClient } from './src/adapters/bridge-client.js';
 import { SillyTavernAdapter } from './src/adapters/sillytavern-adapter.js';
 import { ProviderRegistry } from './src/core/providers/registry.js';
+import { StepEvents } from './src/core/step-events.js';
+import { AgentRunner } from './src/agent/runner.js';
 
 const EXTENSION_KEY = 'kesatria';
 const EXTENSION_NAME = 'kesatria-penghubung-baja-hitam';
@@ -74,6 +76,8 @@ let queue;
 let bridge;
 let sillyTavern;
 let providerRegistry;
+let stepEvents;
+let agentRunner;
 let pendingDialogAction = null;
 let initializePromise = null;
 let interfaceObserver = null;
@@ -939,6 +943,38 @@ function deleteProvider(providerId) {
     }
 }
 
+function renderRuns() {
+    const container = document.getElementById('kesatria-runs-list');
+    if (!container) return;
+
+    const runs = stepEvents?.listRuns({ limit: 50 }) || [];
+
+    container.innerHTML = runs.map(run => `
+        <article class="kesatria-run-card is-${escapeHtml(run.status)}">
+            <div class="kesatria-run-header">
+                <div>
+                    <h4>${escapeHtml(run.label)}</h4>
+                    <small>${formatTime(run.startedAt)} ${run.finishedAt ? `· ${((run.finishedAt - run.startedAt) / 1000).toFixed(1)}s` : '· running'}</small>
+                </div>
+                <span class="kesatria-run-status">${escapeHtml(run.status)}</span>
+            </div>
+            <div class="kesatria-run-steps">
+                ${run.steps.map(step => `
+                    <div class="kesatria-run-step is-${escapeHtml(step.status)}">
+                        <span class="kesatria-step-icon">${step.status === 'done' ? '✓' : step.status === 'error' ? '✗' : '◌'}</span>
+                        <div>
+                            <strong>${escapeHtml(step.label)}</strong>
+                            ${step.detail ? `<small>${escapeHtml(String(step.detail))}</small>` : ''}
+                            ${step.error ? `<em>${escapeHtml(step.error)}</em>` : ''}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+            ${run.error ? `<div class="kesatria-run-error">${escapeHtml(run.error)}</div>` : ''}
+        </article>
+    `).join('') || '<div class="kesatria-empty">No runs yet.</div>';
+}
+
 function setupLauncherDrag() {
     const launcher = document.getElementById('kesatria-launcher');
     if (!launcher) return;
@@ -1123,6 +1159,12 @@ function setupUiEvents() {
     document.getElementById('kesatria-provider-save')?.addEventListener('click', saveProviderForm);
     document.getElementById('kesatria-provider-test')?.addEventListener('click', testProviderForm);
     document.getElementById('kesatria-provider-type')?.addEventListener('change', updateProviderFormFields);
+
+    // Runs tab
+    document.getElementById('kesatria-clear-runs')?.addEventListener('click', () => {
+        stepEvents.clearCompleted();
+        renderRuns();
+    });
     document.getElementById('kesatria-clear-activity')?.addEventListener('click', () => {
         runtime.update({ activity: [] });
         renderActivity([]);
@@ -1189,6 +1231,15 @@ async function initializeInternal() {
         },
     });
 
+    stepEvents = new StepEvents({ maxRuns: 50 });
+    agentRunner = new AgentRunner({
+        stepEvents,
+        providerRegistry,
+        sillyTavern,
+    });
+
+    stepEvents.subscribe(() => renderRuns());
+
     registerActions();
     createQueue();
     createBridge();
@@ -1212,6 +1263,7 @@ async function initializeInternal() {
     refreshContextDisplay();
     renderOverview();
     renderProviders();
+    renderRuns();
     ensureInterfaceMounted();
     bindDirectOpenControls();
 

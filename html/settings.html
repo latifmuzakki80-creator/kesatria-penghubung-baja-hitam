@@ -29,6 +29,7 @@
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="activity"><span>◌</span><b>Activity</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="connection"><span>⇄</span><b>Connection</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="providers"><span>⚡</span><b>Providers</b></button>
+                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="runs"><span>▶</span><b>Runs</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="settings"><span>⚙</span><b>Settings</b></button>
                     <div class="kesatria-sidebar-footer">
                         <span>Ctrl/⌘ + K</span>
@@ -151,6 +152,14 @@
                                 <button id="kesatria-provider-save" type="button" class="kesatria-primary-button">Save provider</button>
                             </div>
                         </div>
+                    </section>
+
+                    <section class="kesatria-page" data-kesatria-page="runs">
+                        <div class="kesatria-page-heading is-row">
+                            <div><span class="kesatria-eyebrow">AGENT RUNS</span><h3>Runs</h3><p>Visible progress for model-driven actions.</p></div>
+                            <button id="kesatria-clear-runs" type="button" class="kesatria-secondary-button">Clear completed</button>
+                        </div>
+                        <div id="kesatria-runs-list" class="kesatria-runs-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="settings">
