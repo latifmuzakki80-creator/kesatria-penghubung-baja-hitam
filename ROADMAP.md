@@ -76,10 +76,15 @@ Fondasi. Model bisa dipilih & disimpan.
 
 ## Fase 5 — Jembatan Hermes + Telegram (Satpam Remote)
 
-- [ ] Endpoint baru di sisi Hermes/bridge: `/approval/request`, `/approval/decide`
-- [ ] Hermes CLI command: `kesatria approvals` — list, `kesatria approve <id>`, `kesatria reject <id> <reason>`
-- [ ] (Opsional) Bot Telegram forward: Hermes kirim notif ke Telegram, reply yes/no → balik ke Hermes → bridge → extension
-- [ ] Fallback: kalau bridge offline, approval hanya bisa lewat dashboard lokal
+- [x] Bridge server (`bridge/server.js`, zero-dependency Node HTTP): `/health`, `/register`, `/poll` (long-poll + event queue), `/response`, `/action` (wait/async), `/approval/request`, `/approval/list`, `/approval/decide`, `/approval/sync`, `/pair/code`
+- [x] CLI bridge (`bridge/start.js --status|--list|--approve <id>|--reject <id>|--action <id> --payload '{}' --wait|--pair`) — dipakai Hermes terminal sebagai remote control
+- [x] Bot Telegram (`bridge/telegram-bot.js`): pairing via `/start <KODE>` (kode 6 char, expired 10 menit), notif approval baru dengan tombol inline ✅ Approve / ❌ Reject, `/status`, `/list`; hanya chat paired boleh memutus
+- [x] Extension forward: `PermissionQueue` request baru diteruskan ke bridge (`/approval/request`), debounce via `approvalForwarded`
+- [x] Keputusan balik: bridge kirim event `approval_decision` via `/poll` → `handleBridgeEvent` → `permissionQueue.decide`
+- [x] Sinkron dua arah: approve/reject di dashboard lokal ikut di-`sync` ke bridge supaya Telegram/CLI tidak nunggu keputusan basi
+- [x] Dashboard: field "Telegram Pairing Code" + tombol Generate (mintakan kode dari bridge)
+- [x] Fallback: bridge offline → approval tetap jalan lewat dashboard lokal (forward gagal hanya warning)
+- [x] Config: `bridge/config.json` (gitignored; contoh di `bridge/config.example.json`), env `TELEGRAM_BOT_TOKEN`, `KESATRIA_PORT`, `KESATRIA_HOST`, `KESATRIA_TOKEN`
 
 ## Fase 6 — Self-Edit Aman
 

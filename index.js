@@ -26,7 +26,7 @@ import { AgentRunner } from './src/agent/runner.js';
 
 const EXTENSION_KEY = 'kesatria';
 const EXTENSION_NAME = 'kesatria-penghubung-baja-hitam';
-const VERSION = '3.3.0';
+const VERSION = '3.4.0';
 const ROOT_PATH = `scripts/extensions/third-party/${EXTENSION_NAME}`;
 const MAX_ACTIVITY = 200;
 
@@ -89,6 +89,7 @@ let pendingDialogAction = null;
 let initializePromise = null;
 let interfaceObserver = null;
 const processedRemoteRequests = new Map();
+const approvalForwarded = new Map();
 
 function settings() {
     return extension_settings[EXTENSION_KEY];
@@ -526,6 +527,7 @@ function createBridge() {
     bridge = new BridgeClient({
         getSettings: () => ({ ...settings(), capabilities: capabilities() }),
         onRequest: handleRemoteRequest,
+        onEvent: handleBridgeEvent,
         onState: bridgeState => {
             runtime.update({ bridge: bridgeState });
             renderBridgeState(bridgeState);
@@ -533,6 +535,53 @@ function createBridge() {
         },
         logger: (type, message) => log(type, message),
     });
+}
+
+function trimBridgeUrl(url = '') {
+    return String(url || '').trim().replace(/\/+$/, '');
+}
+
+function handleBridgeEvent(event) {
+    if (event?.type !== 'approval_decision') return;
+    const requestId = event.requestId;
+    if (!requestId) return;
+    if (permissionQueue?.decide(requestId, event.status, event.decidedBy || 'bridge')) {
+        log(event.status === 'approved' ? 'success' : 'warning',
+            `Approval ${event.status} via ${event.decidedBy || 'bridge'}: ${requestId}`);
+    }
+}
+
+/**
+ * Fase 5 — forward permission request baru ke bridge server.
+ * Bridge meneruskan ke Telegram / CLI. Keputusan balik via /poll event.
+ */
+async function forwardApprovalToBridge(request) {
+    const bridgeUrl = trimBridgeUrl(settings().bridgeUrl);
+    if (!bridgeUrl || settings().mode === 'local') return;
+    try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (settings().authToken) headers.Authorization = `Bearer ${settings().authToken}`;
+        const res = await fetch(`${bridgeUrl}/approval/request`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+                requestId: request.id,
+                session_id: settings().sessionId,
+                actionId: request.actionId,
+                title: request.title,
+                reason: request.reason,
+                payload: request.payload,
+                diff: request.diff,
+                source: request.source,
+                createdAt: request.createdAt,
+            }),
+        });
+        const data = await res.json();
+        if (data.ok) log('info', `Approval diteruskan ke bridge: ${request.actionId} (${request.id})`);
+        else log('warning', `Bridge tolak approval: ${data.error}`);
+    } catch (error) {
+        log('warning', `Bridge offline — approval hanya di dashboard lokal: ${error.message}`);
+    }
 }
 
 async function loadInterface() {
@@ -1356,15 +1405,52 @@ function setupUiEvents() {
         const approveButton = event.target.closest('[data-kesatria-approve]');
         if (approveButton) {
             permissionQueue?.approve(approveButton.dataset.kesatriaApprove);
+            syncApprovalToBridge(approveButton.dataset.kesatriaApprove, 'approved');
             return;
         }
 
         const rejectButton = event.target.closest('[data-kesatria-reject]');
         if (rejectButton) {
             permissionQueue?.reject(rejectButton.dataset.kesatriaReject);
+            syncApprovalToBridge(rejectButton.dataset.kesatriaReject, 'rejected');
+            return;
+        }
+
+        const pairButton = event.target.closest('[data-kesatria-bridge-pair]');
+        if (pairButton) {
+            void requestBridgePairCode();
             return;
         }
     });
+
+    async function requestBridgePairCode() {
+        try {
+            const bridgeUrl = trimBridgeUrl(settings().bridgeUrl);
+            if (!bridgeUrl) throw new Error('Bridge URL kosong');
+            const res = await fetch(`${bridgeUrl}/pair/code`, { method: 'POST' });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || 'Gagal buat kode');
+            const input = document.getElementById('kesatria-bridge-pair-code');
+            if (input) input.value = data.code;
+            showToast(`Kode pairing: ${data.code} — kirim /start ${data.code} ke bot`, 'success');
+            log('success', `Pairing code: ${data.code}`);
+        } catch (error) {
+            showToast(`Pairing gagal: ${error.message}`, 'error');
+            log('error', `Pairing code failed: ${error.message}`);
+        }
+    }
+
+    function syncApprovalToBridge(requestId, status) {
+        const bridgeUrl = trimBridgeUrl(settings().bridgeUrl);
+        if (!bridgeUrl) return;
+        try {
+            void fetch(`${bridgeUrl}/approval/sync`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requestId, status, decidedBy: 'local-dashboard' }),
+            });
+        } catch { /* bridge offline — abaikan */ }
+    }
 
     document.getElementById('kesatria-close-dialog')?.addEventListener('click', closeCommandDialog);
     document.getElementById('kesatria-dialog-cancel')?.addEventListener('click', closeCommandDialog);
@@ -1498,6 +1584,12 @@ async function initializeInternal() {
     permissionQueue.subscribe(snapshot => {
         runtime.update({ approvals: snapshot });
         renderApprovals(snapshot);
+        for (const request of snapshot.requests || []) {
+            if (!approvalForwarded.has(request.id)) {
+                approvalForwarded.set(request.id, true);
+                void forwardApprovalToBridge(request);
+            }
+        }
     });
 
     stepEvents.subscribe(() => renderRuns());

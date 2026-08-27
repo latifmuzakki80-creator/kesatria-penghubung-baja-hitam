@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.4.0-alpha — Fase 5: Jembatan Hermes + Telegram (Satpam Remote)
+
+### Added
+- `bridge/server.js` — bridge server zero-dependency: long-poll event queue untuk extension, endpoint approval (`/approval/request|list|decide|sync`), remote action (`/action` wait/async), pairing (`/pair/code`)
+- `bridge/telegram-bot.js` — satpam remote via Telegram: pairing `/start <KODE>`, notif approval dengan tombol inline Approve/Reject, `/status`, `/list`
+- `bridge/start.js` — launcher + CLI: `--status`, `--list`, `--approve/--reject <id>`, `--action <id> [--payload ...] [--wait]`, `--pair`
+- Extension: forward permission request ke bridge, handle event `approval_decision` dari poll, sync keputusan dashboard → bridge, tombol Generate kode pairing di tab settings
+- Dashboard field "Telegram Pairing Code"
+- `bridge/config.example.json` (config asli gitignored), `.gitignore` untuk `bridge/config.json`
+
+### Test
+- 10/10 E2E bridge pass (`tests/fase5-e2e.test.js`): health, register, approval push/list/decide, double-decide ditolak, decision event ke extension, action round-trip wait, pair code
+- 47/47 regresi fase 4 tetap pass
+
 ## v3.3.0-alpha — Fase 4: Permission Request Queue (Satpam Lokal)
 
 ### Added

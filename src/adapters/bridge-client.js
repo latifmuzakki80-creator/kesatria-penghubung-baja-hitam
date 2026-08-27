@@ -155,6 +155,13 @@ export class BridgeClient {
                 await this.onRequest(data.request);
             }
 
+            for (const event of (Array.isArray(data?.events) ? data.events : [])) {
+                if (event?.type === 'action_request') continue; // sudah lewat data.request
+                try { this.onEvent?.(event); } catch (err) {
+                    this.logger('error', `Event handler failed: ${err.message}`);
+                }
+            }
+
             this.schedule(Math.max(750, Number(settings.pollingInterval) || 2000));
         } catch (error) {
             if (!this.running) return;
