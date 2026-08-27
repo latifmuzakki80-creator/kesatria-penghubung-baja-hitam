@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.2.0-alpha — Fase 3: Aksi Takeover Chat
+
+### Added
+- `chat.send_as_character` — tulis langsung ke `chat[]` sebagai karakter aktif, group-aware via `characterName`
+- `chat.send_as_narrator` — pesan system/narrator (`is_system=true`)
+- Verifikasi render dua lapis: chat array + DOM (`#chat .mes.last_mes .mes_text`)
+- `lorebook.read` — baca lorebook aktif (chat, karakter, global) via `/api/worldinfo/get`
+- `lorebook.search` — cari keyword di semua lorebook aktif
+- `preset.read` — baca sampler settings + model aktif (chat completion & text completion)
+- `preset.apply` — patch sampler whitelisted (temperature, top_p, top_k, max_tokens, penalties)
+- `group.info` — member group chat (nama, avatar, muted, generation mode)
+- `chat_metadata.read` — author's note, chat lorebook, metadata keys
+- `character.create` — buat character card via `/api/characters/create`, scope `character.write` (default OFF)
+- Toggle permission baru "Create characters" di settings
+- Anti-loop: 1 run takeover = 1 pesan, lalu berhenti
+
+### Changed
+- Runner.takeover pakai adapter methods + verifyMessage dua lapis (bukan cek array saja)
+- Schema settings v4 (migrate otomatis, `character.write` default false)
+- Version bump 3.1.0 → 3.2.0
+
 ## v3.0.3
 - Consolidated release of the v3.0.2 mobile-dialog-fix.
 - Use a native `<dialog>` so the app opens above SillyTavern popups on mobile.

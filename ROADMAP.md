@@ -53,18 +53,18 @@ Fondasi. Model bisa dipilih & disimpan.
 
 ## Fase 3 — Aksi Takeover Chat
 
-- [ ] Aksi `chat.send_as_character` — tulis langsung ke `chat[]` sebagai karakter aktif + trigger save + re-render DOM
-- [ ] Aksi `chat.send_as_narrator` — sebagai system/narrator (is_system=true)
-- [ ] Aksi `chat.send_as_user` sudah ada, tambah **verifikasi render**: setelah kirim, baca ulang `chat.length` dan DOM last message, bandingkan, retry/log kalau gagal
-- [ ] Batas anti-loop: 1 run = 1 kirim pesan, berhenti. Lanjut manual atau run baru.
-- [ ] Aksi `lorebook.read` — baca world info aktif via `getContext()`
-- [ ] Aksi `lorebook.search <keyword>`
-- [ ] Aksi `preset.read` — baca sampler settings + instruct/preset aktif (temperature, top_p, top_k, max_tokens, dll)
-- [ ] Aksi `preset.apply` (butuh approval scope) — tulis/apply preset baru atau modifikasi yang aktif; model boleh usulkan preset sendiri saat butuh hasil khusus
-- [ ] Aksi `group.info` — baca daftar member group chat aktif (nama, avatar, siapa yang sedang "speaking"), bukan cuma `name2` tunggal
-- [ ] Group-aware send: `chat.send_as_character` terima param `characterName` untuk pilih member group mana yang bicara
-- [ ] Aksi `character.create` (butuh approval scope)
-- [ ] Aksi `chat_metadata.read` — author's note, depth prompts, chat lore
+- [x] Aksi `chat.send_as_character` — tulis langsung ke `chat[]` sebagai karakter aktif + trigger save + re-render DOM
+- [x] Aksi `chat.send_as_narrator` — sebagai system/narrator (is_system=true)
+- [x] Aksi `chat.send_as_user` sudah ada, tambah **verifikasi render**: setelah kirim, baca ulang `chat.length` dan DOM last message, bandingkan, retry/log kalau gagal
+- [x] Batas anti-loop: 1 run = 1 kirim pesan, berhenti. Lanjut manual atau run baru.
+- [x] Aksi `lorebook.read` — baca world info aktif via `getContext()`
+- [x] Aksi `lorebook.search <keyword>`
+- [x] Aksi `preset.read` — baca sampler settings + instruct/preset aktif (temperature, top_p, top_k, max_tokens, dll)
+- [x] Aksi `preset.apply` (butuh approval scope) — tulis/apply preset baru atau modifikasi yang aktif; model boleh usulkan preset sendiri saat butuh hasil khusus
+- [x] Aksi `group.info` — baca daftar member group chat aktif (nama, avatar, siapa yang sedang "speaking"), bukan cuma `name2` tunggal
+- [x] Group-aware send: `chat.send_as_character` terima param `characterName` untuk pilih member group mana yang bicara
+- [x] Aksi `character.create` (butuh approval scope)
+- [x] Aksi `chat_metadata.read` — author's note, depth prompts, chat lore
 
 ## Fase 4 — Permission Request Queue (Satpam Lokal)
 

@@ -58,8 +58,9 @@ export class AgentRunner {
 
     /**
      * Run a takeover action: compose + send to SillyTavern chat.
+     * Anti-loop: one run sends exactly ONE message, then stops.
      */
-    async takeover({ providerId, instruction, sendAs = 'user', options = {}, onStep }) {
+    async takeover({ providerId, instruction, sendAs = 'user', characterName = null, options = {}, onStep }) {
         const runId = this.stepEvents.startRun(`Takeover: ${instruction.slice(0, 50)}`, { providerId, sendAs });
 
         try {
@@ -97,21 +98,22 @@ export class AgentRunner {
             this.stepEvents.completeStep(runId, callStep, `${response.content.length} chars`);
             if (onStep) onStep('reply_generated', response);
 
-            // Step 4: Send to SillyTavern
+            // Step 4: Send to SillyTavern (exactly one message per run — anti-loop)
             const sendStep = this.stepEvents.addStep(runId, `Sending as ${sendAs}`);
-            const sendResult = await this.sendToSillyTavern(response.content, sendAs, options);
-            this.stepEvents.completeStep(runId, sendStep, 'Message sent');
+            const sendResult = await this.sendToSillyTavern(response.content, sendAs, { ...options, characterName });
+            this.stepEvents.completeStep(runId, sendStep, `Message sent as ${sendResult.name || sendAs}`);
             if (onStep) onStep('message_sent', sendResult);
 
-            // Step 5: Verify render
+            // Step 5: Verify render (chat array + DOM)
             const verifyStep = this.stepEvents.addStep(runId, 'Verifying render');
-            const verified = await this.verifyRender(response.content);
-            if (!verified) {
-                this.stepEvents.failStep(runId, verifyStep, 'Message not found in DOM');
-                throw new Error('Message sent but not verified in UI');
+            const verified = await this.sillyTavern.verifyMessage(response.content, { timeoutMs: options.verifyTimeoutMs || 5000 });
+            if (!verified.verified) {
+                this.stepEvents.failStep(runId, verifyStep, verified.reason || 'Message not found');
+                throw new Error(`Message sent but not verified in UI: ${verified.reason || 'unknown'}`);
             }
-            this.stepEvents.completeStep(runId, verifyStep, 'Render confirmed');
-            if (onStep) onStep('render_verified', {});
+            const verifyDetail = verified.inDom ? 'Render confirmed (array + DOM)' : `Render confirmed in chat array${verified.warning ? ` — ${verified.warning}` : ''}`;
+            this.stepEvents.completeStep(runId, verifyStep, verifyDetail);
+            if (onStep) onStep('render_verified', verified);
 
             // Done
             this.stepEvents.completeRun(runId, { response, sendResult });
@@ -142,41 +144,14 @@ export class AgentRunner {
             return await this.sillyTavern.sendAsUser(content, { waitForReply: options.waitForReply !== false });
         }
 
-        // sendAs character/narrator: write directly to chat array
-        const context = this.sillyTavern.context();
-        const message = {
-            name: sendAs === 'character' ? context.name2 : 'Narrator',
-            is_user: false,
-            is_system: sendAs === 'narrator',
-            mes: content,
-            send_date: Date.now(),
-            extra: {},
-        };
-
-        context.chat.push(message);
-        await this.sillyTavern.save();
-
-        // Trigger UI update (SillyTavern internal)
-        if (context.eventSource?.emit) {
-            context.eventSource.emit('MESSAGE_SENT', context.chat.length - 1);
+        if (sendAs === 'character') {
+            return await this.sillyTavern.sendAsCharacter(content, { characterName: options.characterName || null });
         }
 
-        return { sent: true, as: sendAs, index: context.chat.length - 1 };
-    }
-
-    async verifyRender(content, { timeoutMs = 5000 } = {}) {
-        const startedAt = Date.now();
-        const snippet = content.slice(0, 50).trim();
-
-        while (Date.now() - startedAt < timeoutMs) {
-            const context = this.sillyTavern.context();
-            const lastMsg = context.chat[context.chat.length - 1];
-            if (lastMsg && lastMsg.mes && lastMsg.mes.includes(snippet)) {
-                return true;
-            }
-            await new Promise(resolve => setTimeout(resolve, 200));
+        if (sendAs === 'narrator') {
+            return await this.sillyTavern.sendAsNarrator(content);
         }
 
-        return false;
+        throw new Error(`Unknown sendAs target: ${sendAs}`);
     }
 }

@@ -24,7 +24,7 @@ import { AgentRunner } from './src/agent/runner.js';
 
 const EXTENSION_KEY = 'kesatria';
 const EXTENSION_NAME = 'kesatria-penghubung-baja-hitam';
-const VERSION = '3.0.3';
+const VERSION = '3.2.0';
 const ROOT_PATH = `scripts/extensions/third-party/${EXTENSION_NAME}`;
 const MAX_ACTIVITY = 200;
 
@@ -53,6 +53,7 @@ const defaultSettings = {
         'generation.run': true,
         'generation.stop': true,
         'system.save': true,
+        'character.write': false,
     },
     providers: [],
     activeProviderId: null,
@@ -100,7 +101,7 @@ function migrateSettings() {
 
     if (!migrated.sessionId) migrated.sessionId = createSessionId();
     if (!['local', 'bridge', 'hybrid'].includes(migrated.mode)) migrated.mode = 'hybrid';
-    migrated.schemaVersion = 3;
+    migrated.schemaVersion = 4;
     extension_settings[EXTENSION_KEY] = migrated;
     saveSettingsDebounced();
 }
@@ -226,6 +227,108 @@ function registerActions() {
                 payload.message || payload.text,
                 { waitForReply: payload.waitForReply !== false, signal: context.signal },
             ),
+        },
+        {
+            id: 'chat.send_as_character',
+            title: 'Send as Character',
+            description: 'Write directly into the chat as the active character (or a named group member) and verify the render.',
+            category: 'Chat',
+            icon: '🎭',
+            permission: 'chat.write',
+            risk: 'high',
+            input: { field: 'message', label: 'Message', placeholder: 'Write what the character says or does…' },
+            execute: async (payload, context) => {
+                const content = payload.message || payload.text || payload.content;
+                const result = await sillyTavern.sendAsCharacter(content, {
+                    characterName: payload.characterName || payload.character || null,
+                });
+                const verified = await sillyTavern.verifyMessage(content, { timeoutMs: payload.verifyTimeoutMs || 5000 });
+                return { ...result, verified };
+            },
+        },
+        {
+            id: 'chat.send_as_narrator',
+            title: 'Send as Narrator',
+            description: 'Write a system/narrator message directly into the chat and verify the render.',
+            category: 'Chat',
+            icon: '📜',
+            permission: 'chat.write',
+            risk: 'high',
+            input: { field: 'message', label: 'Narration', placeholder: 'Describe the scene, an event, a transition…' },
+            execute: async (payload, context) => {
+                const content = payload.message || payload.text || payload.content;
+                const result = await sillyTavern.sendAsNarrator(content);
+                const verified = await sillyTavern.verifyMessage(content, { timeoutMs: payload.verifyTimeoutMs || 5000 });
+                return { ...result, verified };
+            },
+        },
+        {
+            id: 'lorebook.read',
+            title: 'Read Lorebooks',
+            description: 'Read active world info books: chat lorebook, character lorebook, and globally activated ones.',
+            category: 'Lore',
+            icon: '📚',
+            permission: 'chat.read',
+            execute: () => sillyTavern.readWorldInfo(),
+        },
+        {
+            id: 'lorebook.search',
+            title: 'Search Lorebooks',
+            description: 'Search all active world info books for a keyword.',
+            category: 'Lore',
+            icon: '🔍',
+            permission: 'chat.read',
+            input: { field: 'keyword', label: 'Keyword', placeholder: 'e.g. dragon, capital city, rival…' },
+            execute: payload => sillyTavern.searchWorldInfo(payload.keyword || payload.query || payload.message, { limit: payload.limit }),
+        },
+        {
+            id: 'preset.read',
+            title: 'Read Preset',
+            description: 'Read active sampler settings and the current model for chat completion or text completion APIs.',
+            category: 'Generation',
+            icon: '🎛',
+            permission: 'system.read',
+            execute: () => sillyTavern.getPresetSettings(),
+        },
+        {
+            id: 'preset.apply',
+            title: 'Apply Preset Patch',
+            description: 'Modify active sampler settings (temperature, top_p, top_k, max_tokens, penalties). Whitelisted keys only.',
+            category: 'Generation',
+            icon: '🧪',
+            permission: 'generation.run',
+            risk: 'high',
+            execute: payload => sillyTavern.applyPresetSettings(
+                payload.patch || payload.settings || (() => { const { message, text, content, ...rest } = payload; return rest; })(),
+            ),
+        },
+        {
+            id: 'group.info',
+            title: 'Group Members',
+            description: 'Read members of the active group chat: names, avatars, muted state, and generation mode.',
+            category: 'Character',
+            icon: '👥',
+            permission: 'character.read',
+            execute: () => sillyTavern.getGroupInfo(),
+        },
+        {
+            id: 'chat_metadata.read',
+            title: 'Read Chat Metadata',
+            description: "Read author's note, chat lorebook, and other chat-level metadata.",
+            category: 'Chat',
+            icon: '🏷',
+            permission: 'chat.read',
+            execute: () => sillyTavern.getChatMetadata(),
+        },
+        {
+            id: 'character.create',
+            title: 'Create Character',
+            description: 'Create a new character card in SillyTavern. High risk — guarded by permission scope.',
+            category: 'Character',
+            icon: '✨',
+            permission: 'character.write',
+            risk: 'high',
+            execute: payload => sillyTavern.createCharacter(payload.character || payload),
         },
         {
             id: 'generation.quiet',
