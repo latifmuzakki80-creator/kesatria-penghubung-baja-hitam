@@ -12,7 +12,7 @@
                     <div class="kesatria-brand-mark">⚔️</div>
                     <div>
                         <h2>Kesatria Command Center</h2>
-                        <p>Local-first SillyTavern control · v3.0.3</p>
+                        <p>Local-first SillyTavern control · v3.3.0</p>
                     </div>
                 </div>
                 <div class="kesatria-header-actions">
@@ -30,6 +30,7 @@
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="connection"><span>⇄</span><b>Connection</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="providers"><span>⚡</span><b>Providers</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="runs"><span>▶</span><b>Runs</b></button>
+                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="approvals"><span>🛡</span><b>Approvals</b><em id="kesatria-approvals-badge" class="kesatria-approvals-badge" style="display:none"></em></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="settings"><span>⚙</span><b>Settings</b></button>
                     <div class="kesatria-sidebar-footer">
                         <span>Ctrl/⌘ + K</span>
@@ -160,6 +161,26 @@
                             <button id="kesatria-clear-runs" type="button" class="kesatria-secondary-button">Clear completed</button>
                         </div>
                         <div id="kesatria-runs-list" class="kesatria-runs-list"></div>
+                    </section>
+
+                    <section class="kesatria-page" data-kesatria-page="approvals">
+                        <div class="kesatria-page-heading is-row">
+                            <div><span class="kesatria-eyebrow">PERMISSION GATE</span><h3>Approvals</h3><p>High-risk actions wait here until you decide. No answer in 10 minutes = expired.</p></div>
+                            <div class="kesatria-button-row">
+                                <button id="kesatria-refresh-audit" type="button" class="kesatria-secondary-button">Refresh</button>
+                                <button id="kesatria-clear-audit" type="button" class="kesatria-secondary-button">Clear audit</button>
+                            </div>
+                        </div>
+
+                        <h4 class="kesatria-section-label">Pending requests</h4>
+                        <div id="kesatria-approvals-list" class="kesatria-approvals-list"></div>
+
+                        <h4 class="kesatria-section-label">Action scopes</h4>
+                        <p class="kesatria-scope-hint">always-allow = skip approval · ask-every-time = wait for approval · never = block</p>
+                        <div id="kesatria-scope-list" class="kesatria-scope-list"></div>
+
+                        <h4 class="kesatria-section-label">Audit trail</h4>
+                        <div id="kesatria-audit-list" class="kesatria-audit-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="settings">

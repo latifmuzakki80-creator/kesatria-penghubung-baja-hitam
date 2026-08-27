@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.3.0-alpha — Fase 4: Permission Request Queue (Satpam Lokal)
+
+### Added
+- `PermissionQueue` — antrian approval untuk aksi high-risk: request → approve/reject/expire
+- Timeout approval 10 menit default (`approvalTimeoutMs` configurable), sweep tiap 15 detik
+- `AuditLog` — audit trail persist dari semua request + keputusan (max 500 entri, masuk extension settings)
+- `ActionRegistry.beforeExecute` hook — gate approval jalan sebelum eksekusi aksi
+- Scope per aksi: `always-allow` (bypass) / `ask-every-time` (default) / `never` (block), persist di settings
+- Tab "Approvals" — daftar request pending dengan tombol Approve/Reject, badge jumlah pending di sidebar
+- Selector scope untuk semua aksi `risk:high` di tab approvals
+- Audit trail view di tab approvals
+
+### Covered actions (risk:high → butuh approval)
+- `chat.send_as_character`, `chat.send_as_narrator`, `chat.reload`, `generation.regenerate`, `preset.apply`, `character.create`
+
+### Test
+- 47/47 integration test passed (`tests/fase4-integration.test.js`)
+
 ## v3.2.0-alpha — Fase 3: Aksi Takeover Chat
 
 ### Added

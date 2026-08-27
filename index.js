@@ -20,11 +20,13 @@ import { BridgeClient } from './src/adapters/bridge-client.js';
 import { SillyTavernAdapter } from './src/adapters/sillytavern-adapter.js';
 import { ProviderRegistry } from './src/core/providers/registry.js';
 import { StepEvents } from './src/core/step-events.js';
+import { PermissionQueue } from './src/core/permission-queue.js';
+import { AuditLog } from './src/core/audit-log.js';
 import { AgentRunner } from './src/agent/runner.js';
 
 const EXTENSION_KEY = 'kesatria';
 const EXTENSION_NAME = 'kesatria-penghubung-baja-hitam';
-const VERSION = '3.2.0';
+const VERSION = '3.3.0';
 const ROOT_PATH = `scripts/extensions/third-party/${EXTENSION_NAME}`;
 const MAX_ACTIVITY = 200;
 
@@ -57,6 +59,8 @@ const defaultSettings = {
     },
     providers: [],
     activeProviderId: null,
+    actionScopes: {},
+    approvalTimeoutMs: 600000,
 };
 
 const runtime = new StateStore({
@@ -79,6 +83,8 @@ let sillyTavern;
 let providerRegistry;
 let stepEvents;
 let agentRunner;
+let permissionQueue;
+let auditLog;
 let pendingDialogAction = null;
 let initializePromise = null;
 let interfaceObserver = null;
@@ -163,10 +169,52 @@ function permissionAllowed(permission, { source }) {
     return settings().permissions?.[permission] !== false;
 }
 
+/**
+ * High-risk actions must pass the approval gate before executing.
+ * Scope per action: 'always-allow' bypasses, 'never' blocks, everything else queues.
+ */
+async function approvalGate(action, payload, source) {
+    if (action?.risk !== 'high') return;
+
+    const scope = permissionQueue.evaluateScope(action.id, settings().actionScopes || {});
+    if (scope === 'allow') {
+        log('info', `Approval bypassed by scope (always-allow): ${action.id}`);
+        return;
+    }
+    if (scope === 'deny') {
+        throw new Error(`Blocked by scope (never): ${action.id}`);
+    }
+
+    log('info', `Approval required: ${action.id}`, { source });
+    const decision = await permissionQueue.request({
+        actionId: action.id,
+        title: action.title,
+        reason: action.description,
+        payload: truncatePayload(payload),
+        source,
+    });
+
+    if (!decision.granted) {
+        throw new Error(`Permission request ${decision.status}: ${decision.reason}`);
+    }
+    log('success', `Approved: ${action.id} (${decision.status})`);
+}
+
+function truncatePayload(payload) {
+    if (payload === null || payload === undefined) return null;
+    try {
+        const text = JSON.stringify(payload);
+        return text.length > 2000 ? `${text.slice(0, 1999)}…` : payload;
+    } catch {
+        return String(payload).slice(0, 500);
+    }
+}
+
 function registerActions() {
     registry = new ActionRegistry({
         permissionResolver: permissionAllowed,
         contextProvider: ({ execution }) => ({ signal: execution.signal }),
+        beforeExecute: ({ action, payload, source }) => approvalGate(action, payload, source),
     });
 
     const actions = [
@@ -1078,6 +1126,85 @@ function renderRuns() {
     `).join('') || '<div class="kesatria-empty">No runs yet.</div>';
 }
 
+function renderApprovals(snapshot = null) {
+    const container = document.getElementById('kesatria-approvals-list');
+    if (!container) return;
+    const pending = snapshot?.requests || permissionQueue?.listPending() || [];
+
+    container.innerHTML = pending.map(request => `
+        <article class="kesatria-approval-card is-pending" data-request-id="${escapeHtml(request.id)}">
+            <div class="kesatria-approval-header">
+                <div>
+                    <h4>${escapeHtml(request.title)}</h4>
+                    <small>${escapeHtml(request.actionId)} · ${escapeHtml(request.source)} · ${formatTime(request.createdAt)}</small>
+                </div>
+                <span class="kesatria-run-status">pending</span>
+            </div>
+            ${request.reason ? `<p class="kesatria-approval-reason">${escapeHtml(request.reason)}</p>` : ''}
+            ${request.payload ? `<pre class="kesatria-approval-payload">${escapeHtml(typeof request.payload === 'string' ? request.payload : JSON.stringify(request.payload, null, 2))}</pre>` : ''}
+            <div class="kesatria-approval-actions">
+                <button type="button" class="kesatria-primary-button" data-kesatria-approve="${escapeHtml(request.id)}">Approve</button>
+                <button type="button" class="kesatria-secondary-button" data-kesatria-reject="${escapeHtml(request.id)}">Reject</button>
+            </div>
+        </article>
+    `).join('') || '<div class="kesatria-empty">No pending approvals.</div>';
+
+    const badge = document.getElementById('kesatria-approvals-badge');
+    if (badge) {
+        badge.textContent = pending.length ? String(pending.length) : '';
+        badge.style.display = pending.length ? 'inline-flex' : 'none';
+    }
+}
+
+function renderAudit() {
+    const container = document.getElementById('kesatria-audit-list');
+    if (!container) return;
+    const entries = auditLog?.list({ limit: 100 }) || [];
+
+    const icon = { 'permission.requested': '⏳', 'permission.approved': '✅', 'permission.rejected': '⛔', 'permission.expired': '⌛' };
+    container.innerHTML = entries.map(entry => `
+        <div class="kesatria-activity-entry is-${escapeHtml(entry.type.startsWith('permission.approved') ? 'success' : entry.type.includes('approved') ? 'success' : entry.type.includes('expired') ? 'warning' : 'info')}">
+            <span class="kesatria-activity-icon">${icon[entry.type] || '•'}</span>
+            <div class="kesatria-activity-copy">
+                <strong>${escapeHtml(entry.title || entry.actionId || entry.type)}</strong>
+                <small>${escapeHtml(entry.type.replace('permission.', ''))}${entry.decidedBy ? ` · by ${escapeHtml(entry.decidedBy)}` : ''} · ${formatTime(entry.at)}</small>
+            </div>
+        </div>
+    `).join('') || '<div class="kesatria-empty">No audit entries yet.</div>';
+}
+
+function renderScopes() {
+    const container = document.getElementById('kesatria-scope-list');
+    if (!container) return;
+    const highRisk = registry ? registry.list().filter(action => action.risk === 'high') : [];
+    const scopes = settings().actionScopes || {};
+
+    container.innerHTML = highRisk.map(action => {
+        const value = scopes[action.id] || 'ask-every-time';
+        return `
+        <div class="kesatria-scope-row" data-scope-action="${escapeHtml(action.id)}">
+            <div class="kesatria-activity-copy">
+                <strong>${escapeHtml(action.title)}</strong>
+                <small>${escapeHtml(action.id)}</small>
+            </div>
+            <select data-kesatria-scope="${escapeHtml(action.id)}">
+                <option value="ask-every-time" ${value === 'ask-every-time' ? 'selected' : ''}>Ask every time</option>
+                <option value="always-allow" ${value === 'always-allow' ? 'selected' : ''}>Always allow</option>
+                <option value="never" ${value === 'never' ? 'selected' : ''}>Never</option>
+            </select>
+        </div>`;
+    }).join('') || '<div class="kesatria-empty">No high-risk actions registered.</div>';
+
+    container.querySelectorAll('[data-kesatria-scope]').forEach(select => {
+        select.addEventListener('change', () => {
+            settings().actionScopes = settings().actionScopes || {};
+            settings().actionScopes[select.dataset.kesatriaScope] = select.value;
+            saveSettings();
+            showToast(`Scope saved: ${select.dataset.kesatriaScope} = ${select.value}`, 'success');
+        });
+    });
+}
+
 function setupLauncherDrag() {
     const launcher = document.getElementById('kesatria-launcher');
     if (!launcher) return;
@@ -1225,6 +1352,18 @@ function setupUiEvents() {
 
         const cancelButton = event.target.closest('[data-kesatria-cancel]');
         if (cancelButton) queue.cancel(cancelButton.dataset.kesatriaCancel);
+
+        const approveButton = event.target.closest('[data-kesatria-approve]');
+        if (approveButton) {
+            permissionQueue?.approve(approveButton.dataset.kesatriaApprove);
+            return;
+        }
+
+        const rejectButton = event.target.closest('[data-kesatria-reject]');
+        if (rejectButton) {
+            permissionQueue?.reject(rejectButton.dataset.kesatriaReject);
+            return;
+        }
     });
 
     document.getElementById('kesatria-close-dialog')?.addEventListener('click', closeCommandDialog);
@@ -1272,6 +1411,13 @@ function setupUiEvents() {
         runtime.update({ activity: [] });
         renderActivity([]);
     });
+
+    // Approvals tab
+    document.getElementById('kesatria-clear-audit')?.addEventListener('click', () => {
+        auditLog?.clear();
+        renderAudit();
+    });
+    document.getElementById('kesatria-refresh-audit')?.addEventListener('click', () => renderAudit());
 
     document.addEventListener('keydown', event => {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -1341,6 +1487,19 @@ async function initializeInternal() {
         sillyTavern,
     });
 
+    auditLog = new AuditLog({
+        load: () => settings().auditLog || [],
+        save: entries => { settings().auditLog = entries; saveSettings(); },
+    });
+    permissionQueue = new PermissionQueue({
+        auditLog,
+        timeoutMs: settings().approvalTimeoutMs || 600000,
+    });
+    permissionQueue.subscribe(snapshot => {
+        runtime.update({ approvals: snapshot });
+        renderApprovals(snapshot);
+    });
+
     stepEvents.subscribe(() => renderRuns());
 
     registerActions();
@@ -1367,6 +1526,9 @@ async function initializeInternal() {
     renderOverview();
     renderProviders();
     renderRuns();
+    renderApprovals();
+    renderAudit();
+    renderScopes();
     ensureInterfaceMounted();
     bindDirectOpenControls();
 

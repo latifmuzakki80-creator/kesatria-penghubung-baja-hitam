@@ -68,11 +68,11 @@ Fondasi. Model bisa dipilih & disimpan.
 
 ## Fase 4 — Permission Request Queue (Satpam Lokal)
 
-- [ ] Schema permission request: `id, actionId, reason, payload, diff (kalau self-edit), status (pending/approved/rejected/expired), createdAt, decidedAt, decidedBy`
-- [ ] Scope settings per aksi: `always-allow | ask-every-time | never`
-- [ ] UI tab "Approvals" — list request, tombol Approve/Reject, tampil diff kalau ada
-- [ ] Timeout 10 menit default (configurable)
-- [ ] Audit log tab — semua keputusan tercatat
+- [x] Schema permission request: `id, actionId, reason, payload, diff (kalau self-edit), status (pending/approved/rejected/expired), createdAt, decidedAt, decidedBy`
+- [x] Scope settings per aksi: `always-allow | ask-every-time | never`
+- [x] UI tab "Approvals" — list request, tombol Approve/Reject, tampil diff kalau ada
+- [x] Timeout 10 menit default (configurable)
+- [x] Audit log tab — semua keputusan tercatat
 
 ## Fase 5 — Jembatan Hermes + Telegram (Satpam Remote)
 

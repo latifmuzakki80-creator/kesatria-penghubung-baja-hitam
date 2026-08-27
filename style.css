@@ -746,3 +746,119 @@ dialog.kesatria-modal-overlay::backdrop {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
 }
+
+/* ─── Fase 4: Approvals tab ─────────────────────────────────────────────── */
+
+.kesatria-approvals-badge {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: auto;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    font-style: normal;
+}
+
+.kesatria-approval-card {
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-left: 3px solid #f59e0b;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-approval-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.kesatria-approval-header h4 {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kesatria-approval-header small {
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 11px;
+}
+
+.kesatria-approval-reason {
+    margin: 8px 0 0 0;
+    font-size: 12px;
+    color: var(--kesatria-text-dim, #8888a8);
+}
+
+.kesatria-approval-payload {
+    margin: 8px 0 0 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 11px;
+    max-height: 160px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.kesatria-approval-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.kesatria-approvals-list,
+.kesatria-scope-list,
+.kesatria-audit-list {
+    margin-bottom: 20px;
+}
+
+.kesatria-section-label {
+    margin: 18px 0 8px 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--kesatria-text-dim, #8888a8);
+}
+
+.kesatria-scope-hint {
+    margin: 0 0 10px 0;
+    font-size: 11px;
+    color: var(--kesatria-text-dim, #8888a8);
+}
+
+.kesatria-scope-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-scope-row select {
+    background: var(--kesatria-surface-deep, #12121f);
+    color: var(--kesatria-text, #e0e0f0);
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+.kesatria-button-row {
+    display: flex;
+    gap: 8px;
+}
