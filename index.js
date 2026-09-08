@@ -40,6 +40,8 @@ const defaultSettings = {
     enabled: false,
     mode: 'hybrid',
     bridgeUrl: '',
+    bridgeUrlLocal: '',
+    bridgeUrlRemote: '',
     authToken: '',
     sessionId: createSessionId(),
     autoConnect: false,
@@ -108,6 +110,15 @@ function migrateSettings() {
 
     if (!migrated.sessionId) migrated.sessionId = createSessionId();
     if (!['local', 'bridge', 'hybrid'].includes(migrated.mode)) migrated.mode = 'hybrid';
+    // Fase 5.5: legacy bridgeUrl dipindah ke slot remote supaya tetap jadi cadangan.
+    if (migrated.bridgeUrl && !migrated.bridgeUrlRemote && !migrated.bridgeUrlLocal) {
+        const legacy = String(migrated.bridgeUrl).trim();
+        if (/^https?:\/\/(?!127\.0\.0\.1|localhost)/i.test(legacy)) {
+            migrated.bridgeUrlRemote = legacy;
+        } else {
+            migrated.bridgeUrlLocal = legacy;
+        }
+    }
     migrated.schemaVersion = 4;
     extension_settings[EXTENSION_KEY] = migrated;
     saveSettingsDebounced();
@@ -838,6 +849,19 @@ function renderBridgeState(bridgeState = runtime.get().bridge) {
         node.textContent = bridgeState.latency == null ? '-- ms' : `${bridgeState.latency} ms`;
     });
 
+    const endpointNode = document.getElementById('kesatria-endpoint-active');
+    if (endpointNode) {
+        const url = bridgeState.activeEndpoint || '';
+        if (url && bridgeState.status === 'connected') {
+            const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)/i.test(url);
+            endpointNode.textContent = `${isLocal ? '🏠 Jalur lokal' : '☁️ Jalur remote'}: ${url}`;
+            endpointNode.style.display = '';
+        } else {
+            endpointNode.textContent = '';
+            endpointNode.style.display = 'none';
+        }
+    }
+
     const button = document.getElementById('kesatria-bridge-toggle');
     if (button) {
         button.textContent = settings().enabled ? 'Disconnect Bridge' : 'Connect Bridge';
@@ -887,6 +911,8 @@ function syncSettingsUI() {
     const current = settings();
     const fields = {
         'kesatria-bridge-url': current.bridgeUrl,
+        'kesatria-bridge-url-local': current.bridgeUrlLocal,
+        'kesatria-bridge-url-remote': current.bridgeUrlRemote,
         'kesatria-auth-token': current.authToken,
         'kesatria-session-id': current.sessionId,
         'kesatria-polling-interval': current.pollingInterval,
@@ -964,6 +990,8 @@ async function testBridge() {
 function saveFormSettings() {
     const current = settings();
     current.bridgeUrl = document.getElementById('kesatria-bridge-url')?.value?.trim() || '';
+    current.bridgeUrlLocal = document.getElementById('kesatria-bridge-url-local')?.value?.trim() || '';
+    current.bridgeUrlRemote = document.getElementById('kesatria-bridge-url-remote')?.value?.trim() || '';
     current.authToken = document.getElementById('kesatria-auth-token')?.value || '';
     current.sessionId = document.getElementById('kesatria-session-id')?.value?.trim() || createSessionId();
     current.pollingInterval = Math.min(30000, Math.max(750, Number(document.getElementById('kesatria-polling-interval')?.value) || 2000));
@@ -1539,9 +1567,18 @@ function bindSillyTavernEvents() {
         renderOverview();
         log('info', 'Active chat changed');
     });
-    bind(event_types?.MESSAGE_RECEIVED, () => {
+    bind(event_types?.MESSAGE_RECEIVED, (message) => {
         renderOverview();
         log('info', 'SillyTavern received a new message');
+        // Fase 5.5 — beri tahu Telegram bahwa model selesai menjawab.
+        if (message && !message.is_user && !message.is_system) {
+            void bridge?.notify?.({
+                kind: 'char_reply',
+                title: 'Model menjawab',
+                text: String(message.mes || ''),
+                meta: { character: message.name || sillyTavern?.getStatus?.()?.character || null },
+            });
+        }
     });
     bind(event_types?.GENERATION_STARTED, () => renderOverview());
     bind(event_types?.GENERATION_ENDED, () => renderOverview());

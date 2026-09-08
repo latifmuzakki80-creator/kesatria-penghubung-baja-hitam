@@ -862,3 +862,22 @@ dialog.kesatria-modal-overlay::backdrop {
     display: flex;
     gap: 8px;
 }
+
+/* --- Fase 5.5: endpoint chip (jalur lokal / remote aktif) --- */
+.kesatria-endpoint-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0 0;
+    padding: 6px 12px;
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 999px;
+    background: var(--kesatria-surface-deep, #12121f);
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

@@ -86,6 +86,21 @@ Fondasi. Model bisa dipilih & disimpan.
 - [x] Fallback: bridge offline → approval tetap jalan lewat dashboard lokal (forward gagal hanya warning)
 - [x] Config: `bridge/config.json` (gitignored; contoh di `bridge/config.example.json`), env `TELEGRAM_BOT_TOKEN`, `KESATRIA_PORT`, `KESATRIA_HOST`, `KESATRIA_TOKEN`
 
+## Fase 5.5 — Jalur Ganda + Bot Telegram Interaktif (DONE)
+
+- [x] Dual endpoint bridge: `bridgeUrlLocal` (utama, langsung) + `bridgeUrlRemote` (cadangan Cloudflare tunnel) + legacy `bridgeUrl`; failover otomatis hanya pada kegagalan jaringan (`src/adapters/bridge-client.js`)
+- [x] Reconnect sukses → auto re-register session ke bridge
+- [x] Liveness session di bridge: `sessionSummary()` + `/health` laporkan `extensionConnected` + umur poll terakhir
+- [x] Endpoint `POST /notify` + event `session:connected` di bridge server
+- [x] Bot: menu inline interaktif (Status / Cek Koneksi / Kirim Pesan / Baca Chat / Approvals / Bantuan)
+- [x] Bot: `/check` diagnosa koneksi — laporkan apakah extension SillyTavern terhubung (bot layak dipakai atau belum)
+- [x] Bot: teks bebas / `/send <pesan>` → aksi `chat.send_as_user` (wait) → laporan "proses berhasil" + jawaban karakter
+- [x] Bot: `/chat` baca 6 pesan terakhir via aksi `chat.history`
+- [x] Bot: relay notifikasi — approval baru, extension connect, `char_reply` (model menjawab pesan user)
+- [x] Extension: `MESSAGE_RECEIVED` (non-user) → `BridgeClient.notify()` → `/notify` → Telegram
+- [x] Paired chat ID persist di `bridge/config.json`
+- [x] Migration legacy `bridgeUrl` → slot lokal/remote; chip jalur aktif (🏠/☁️) di dashboard
+
 ## Fase 6 — Self-Edit Aman
 
 - [ ] Aksi `extension.propose_patch` — model kirim diff + penjelasan

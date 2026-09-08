@@ -146,6 +146,7 @@ async function main() {
         var telegramBot = new KesatriaTelegramBot({
             bridge: server,
             botToken: config.telegram.botToken,
+            chatsPath: CONFIG_PATH,
             logger: (type, message) => console.log(`[${new Date().toISOString()}] [tg:${type}] ${message}`),
         });
         try {

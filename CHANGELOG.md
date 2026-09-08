@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.5.0 — Fase 5.5: Jalur Ganda + Bot Telegram Interaktif
+
+### Added
+- **Jalur ganda bridge**: extension dukung `bridgeUrlLocal` (utama, langsung `127.0.0.1:8787`) + `bridgeUrlRemote` (cadangan Cloudflare tunnel untuk antar perangkat) + legacy `bridgeUrl`. Failover otomatis hanya saat kegagalan jaringan; endpoint aktif tampil sebagai chip di dashboard.
+- `BridgeClient.notify()` — push notifikasi chat dari extension ke bridge (fire-and-forget).
+- Endpoint `POST /notify` di bridge + event `session:connected`; `/health` kini laporkan liveness extension (`sessionSummary`: registered/active/lastPollAge).
+- **Bot Telegram interaktif**: menu inline (Status, Cek Koneksi, Kirim Pesan, Baca Chat, Approvals, Bantuan), `/check` diagnosa koneksi (bot layak dipakai atau belum), `/chat` baca 6 pesan terakhir, teks bebas dari chat paired otomatis dikirim **sebagai user** ke SillyTavern lalu bot edit pesan status jadi laporan "proses berhasil" + jawaban karakter.
+- Notifikasi Telegram: approval baru, extension connect, dan `char_reply` (model selesai menjawab pesan user di SillyTavern).
+- Paired chat ID persist di `bridge/config.json` — bot restart tidak perlu pairing ulang.
+- Migration otomatis: legacy `bridgeUrl` pindah ke slot lokal/remote sesuai bentuk URL.
+
+### Changed
+- Reconnect poll sukses kini auto re-register session ke bridge.
+- UI Connection: dua field URL baru + chip jalur aktif (🏠 lokal / ☁️ remote).
+
 ## v3.4.0-alpha — Fase 5: Jembatan Hermes + Telegram (Satpam Remote)
 
 ### Added

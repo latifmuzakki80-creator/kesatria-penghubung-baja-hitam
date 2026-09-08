@@ -57,6 +57,34 @@ class KesatriaBridgeServer extends EventEmitter {
         this.responseWaiters = new Map(); // requestId -> fn(response)
         this.recentResponses = [];
         this.httpServer = null;
+        this.sessionActiveMs = 30 * 1000; // lastPollAt dalam 30s = session dianggap hidup
+    }
+
+    // ---------- session health ----------
+
+    isSessionActive(session) {
+        return Boolean(session?.lastPollAt && (Date.now() - session.lastPollAt) <= this.sessionActiveMs);
+    }
+
+    sessionSummary() {
+        const entries = [...this.sessions.entries()];
+        const active = entries.filter(([, s]) => this.isSessionActive(s));
+        let latest = null;
+        for (const [id, s] of entries) {
+            if (!latest || s.registeredAt > latest.registeredAt) {
+                latest = { sessionId: id, registeredAt: s.registeredAt, lastPollAt: s.lastPollAt, client: s.info?.client || 'unknown', mode: s.info?.mode || '?' };
+            }
+        }
+        return {
+            registered: entries.length,
+            active: active.length,
+            extensionConnected: active.length > 0,
+            latest: latest ? {
+                ...latest,
+                lastPollAgeMs: latest.lastPollAt ? Date.now() - latest.lastPollAt : null,
+                active: this.isSessionActive(this.sessions.get(latest.sessionId)),
+            } : null,
+        };
     }
 
     // ---------- session / event plumbing ----------
@@ -313,10 +341,11 @@ class KesatriaBridgeServer extends EventEmitter {
                 return this.sendJson(res, 200, {
                     ok: true,
                     protocol: PROTOCOL,
-                    version: 'fase5',
+                    version: 'fase5.5',
                     uptimeMs: Date.now() - this.startedAt,
                     sessions: this.sessions.size,
                     approvalsPending: pending,
+                    extension: this.sessionSummary(),
                 });
             }
 
@@ -328,8 +357,10 @@ class KesatriaBridgeServer extends EventEmitter {
                 const sessionId = url.searchParams.get('session') || body.session_id;
                 if (!sessionId) return this.sendJson(res, 400, { ok: false, error: 'session required' });
                 const session = this.getSession(sessionId, true);
+                const isNew = session.registeredAt === undefined || session.registeredAt < Date.now() - this.sessionActiveMs;
                 session.info = { protocol: body.protocol, client: body.client, mode: body.mode, capabilities: body.capabilities || [] };
                 session.registeredAt = Date.now();
+                if (isNew || !this.isSessionActive(session)) this.emit('session:connected', { sessionId, ...session.info });
                 this.logger('info', `Session registered: ${sessionId} (${body.client || 'unknown'}, mode=${body.mode || '?'})`);
                 return this.sendJson(res, 200, { ok: true, protocol: PROTOCOL, sessionId });
             }
@@ -382,6 +413,22 @@ class KesatriaBridgeServer extends EventEmitter {
 
             if (path === '/pair/code' && method === 'POST') {
                 return this.sendJson(res, 200, { ok: true, ...this.createPairCode() });
+            }
+
+            if (path === '/notify' && method === 'POST') {
+                // Extension push event chat (mis. char selesai menjawab) -> diteruskan ke Telegram.
+                const kind = String(body.kind || 'info');
+                const notification = {
+                    kind,
+                    title: String(body.title || 'Notifikasi Kesatria'),
+                    text: String(body.text || '').slice(0, 3500),
+                    sessionId: body.session_id || body.sessionId || this.latestSessionId() || null,
+                    meta: body.meta ?? null,
+                    at: Date.now(),
+                };
+                this.logger('info', `Notify [${kind}]: ${notification.title}`);
+                this.emit('notify', notification);
+                return this.sendJson(res, 200, { ok: true });
             }
 
             return this.sendJson(res, 404, { ok: false, error: `No route: ${method} ${path}` });
