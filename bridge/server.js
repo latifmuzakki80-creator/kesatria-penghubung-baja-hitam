@@ -19,6 +19,9 @@
 
 const http = require('http');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 const { EventEmitter } = require('events');
 
 const PROTOCOL = 'kesatria/5';
@@ -58,6 +61,71 @@ class KesatriaBridgeServer extends EventEmitter {
         this.recentResponses = [];
         this.httpServer = null;
         this.sessionActiveMs = 30 * 1000; // lastPollAt dalam 30s = session dianggap hidup
+        this.tunnel = null; // { child, url, startedAt, stderrTail }
+        this.cloudflaredPath = process.env.CLOUDFLARED_PATH
+            || path.join(__dirname, 'tools', process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+    }
+
+    // ---------- cloudflare quick tunnel ----------
+
+    tunnelStatus() {
+        const t = this.tunnel;
+        return {
+            running: Boolean(t?.child && !t.child.killed && t.child.exitCode === null),
+            url: t?.url || null,
+            startedAt: t?.startedAt || null,
+            error: t?.error || null,
+        };
+    }
+
+    startTunnel() {
+        const current = this.tunnelStatus();
+        if (current.running && current.url) return { ok: true, ...current, reused: true };
+        if (current.running && !current.url) return { ok: true, ...current, reused: true };
+
+        const exe = fs.existsSync(this.cloudflaredPath) ? this.cloudflaredPath : 'cloudflared';
+        if (!fs.existsSync(this.cloudflaredPath)) {
+            // fallback: cek apakah cloudflared ada di PATH nanti saat spawn gagal
+            this.logger('info', `cloudflared portable tidak ditemukan di ${this.cloudflaredPath} — coba dari PATH`);
+        }
+
+        let child;
+        try {
+            child = spawn(exe, ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'], {
+                stdio: ['ignore', 'pipe', 'pipe'],
+                windowsHide: true,
+            });
+        } catch (error) {
+            return { ok: false, error: `Gagal spawn cloudflared: ${error.message}` };
+        }
+
+        const tunnel = { child, url: null, startedAt: Date.now(), stderrTail: '', error: null };
+        this.tunnel = tunnel;
+        const collect = (buf) => {
+            const text = String(buf || '');
+            tunnel.stderrTail = (tunnel.stderrTail + text).slice(-4000);
+            const match = tunnel.stderrTail.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+            if (match && !tunnel.url) {
+                tunnel.url = match[0];
+                this.logger('success', `Cloudflare tunnel aktif: ${tunnel.url}`);
+                this.emit('tunnel:started', { url: tunnel.url });
+            }
+        };
+        child.stdout.on('data', collect);
+        child.stderr.on('data', collect);
+        child.on('error', (err) => { tunnel.error = err.message; this.logger('error', `cloudflared error: ${err.message}`); });
+        child.on('close', (code) => {
+            this.logger('warn', `cloudflared keluar (code=${code})${tunnel.url ? ` — tunnel ${tunnel.url} mati` : ''}`);
+            this.emit('tunnel:stopped', { url: tunnel.url, code });
+            if (this.tunnel === tunnel) this.tunnel = null;
+        });
+        return { ok: true, ...this.tunnelStatus() };
+    }
+
+    stopTunnel() {
+        if (!this.tunnel?.child) return { ok: false, error: 'Tidak ada tunnel aktif' };
+        try { this.tunnel.child.kill(); } catch { /* sudah mati */ }
+        return { ok: true, stopped: this.tunnel.url || true };
     }
 
     // ---------- session health ----------
@@ -429,6 +497,19 @@ class KesatriaBridgeServer extends EventEmitter {
                 this.logger('info', `Notify [${kind}]: ${notification.title}`);
                 this.emit('notify', notification);
                 return this.sendJson(res, 200, { ok: true });
+            }
+
+            if (path === '/tunnel/status' && method === 'GET') {
+                return this.sendJson(res, 200, { ok: true, tunnel: this.tunnelStatus() });
+            }
+
+            if (path === '/tunnel/start' && method === 'POST') {
+                const result = this.startTunnel();
+                return this.sendJson(res, result.ok ? 200 : 500, result);
+            }
+
+            if (path === '/tunnel/stop' && method === 'POST') {
+                return this.sendJson(res, 200, this.stopTunnel());
             }
 
             return this.sendJson(res, 404, { ok: false, error: `No route: ${method} ${path}` });

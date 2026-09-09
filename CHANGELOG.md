@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.6.0 — Fase 5.6: Tunnel dari Bot + UI Refresh
+
+### Added
+- **Tunnel Cloudflare dari bot**: perintah `/tunnel` + tombol menu "?? Tunnel Cloudflare" — bridge spawn cloudflared portable (ridge/tools/), URL *.trycloudflare.com otomatis terdeteksi, tombol Nyalakan/Matikan/Refresh inline. Tidak perlu bikin URL manual lagi.
+- Endpoint bridge: POST /tunnel/start, GET /tunnel/status, POST /tunnel/stop + event 	unnel:started.
+- Extension: tombol "?? Ambil URL Tunnel" di tab Connection — ambil URL tunnel aktif dari bridge, isi otomatis ke field Bridge URL Remote, langsung tersimpan.
+- **UI refresh layer (v3.6.0)**: palet baja hitam baru (aksen emas hangat), header gradien + teks emas, kartu terangkat saat hover, connection pill berdenyut saat connected, launcher glow, scrollbar emas, focus ring input. Honor Reduce motion.
+
+### Fixed
+- Paired chat ID bot kini persist di ridge/config.json (dari 5.5).
 ## v3.5.0 â€” Fase 5.5: Jalur Ganda + Bot Telegram Interaktif
 
 ### Added
@@ -130,3 +140,4 @@
 
 Legacy remote action names remain mapped to the v3 registry:
 `send_message`, `get_chat_history`, `get_character_info`, `get_chat_list`, and `generate`.
+

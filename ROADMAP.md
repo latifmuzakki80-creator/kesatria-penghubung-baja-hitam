@@ -176,3 +176,4 @@ kesatria-penghubung-baja-hitam/
 - Bot Telegram: pakai bot yang sudah ada atau buat khusus Kesatria?
 - Format diff untuk self-edit: unified diff atau JSON patch?
 - Streaming chat: SSE cukup atau perlu WebSocket?
+

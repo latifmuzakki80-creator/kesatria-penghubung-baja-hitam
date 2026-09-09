@@ -93,6 +93,7 @@ class KesatriaTelegramBot {
         this.bridge.on('approval:created', approval => void this.notifyApproval(approval));
         this.bridge.on('notify', notification => void this.relayNotify(notification));
         this.bridge.on('session:connected', info => void this.onSessionConnected(info));
+        this.bridge.on('tunnel:started', info => void this.onTunnelStarted(info));
         this.logger('success', `Telegram bot @${this.botInfo.username} connected`);
         void this.pollLoop();
     }
@@ -137,7 +138,10 @@ class KesatriaTelegramBot {
                     { text: '📖 Baca Chat', callback_data: 'menu:chat' },
                 ],
                 [
+                    { text: '☁️ Tunnel Cloudflare', callback_data: 'menu:tunnel' },
                     { text: `🛡 Approvals${pending ? ` (${pending})` : ''}`, callback_data: 'menu:approvals' },
+                ],
+                [
                     { text: '❓ Bantuan', callback_data: 'menu:help' },
                 ],
             ],
@@ -269,6 +273,8 @@ class KesatriaTelegramBot {
 
         if (text === '/chat') { await this.handleReadChat(chatId); return; }
 
+        if (text === '/tunnel') { await this.handleTunnel(chatId); return; }
+
         if (text.startsWith('/send ')) {
             await this.handleSendAsUser(chatId, text.slice(6).trim());
             return;
@@ -279,7 +285,7 @@ class KesatriaTelegramBot {
         if (text.startsWith('/')) {
             await this.api('sendMessage', {
                 chat_id: chatId,
-                text: 'Perintah: /menu · /status · /check · /list · /chat · /send &lt;pesan&gt; · /help\n\nAtau langsung tulis pesannya — otomatis dikirim sebagai user di SillyTavern.',
+                text: 'Perintah: /menu · /status · /check · /list · /chat · /send &lt;pesan&gt; · /tunnel · /help\n\nAtau langsung tulis pesannya — otomatis dikirim sebagai user di SillyTavern.',
                 parse_mode: 'HTML',
             });
             return;
@@ -409,6 +415,71 @@ class KesatriaTelegramBot {
         }
     }
 
+    // ---------- tunnel cloudflare ----------
+
+    tunnelReport() {
+        const t = this.bridge.tunnelStatus ? this.bridge.tunnelStatus() : { running: false, url: null };
+        if (t.running && t.url) {
+            return [
+                '☁️ <b>Tunnel Cloudflare aktif</b>',
+                '',
+                `URL remote: <code>${escapeHtml(t.url)}</code>`,
+                '',
+                'Salin URL itu ke extension Kesatria → Connection → ☁️ Bridge URL Remote (atau pakai tombol "Ambil URL Tunnel" di dashboard).',
+            ].join('\n');
+        }
+        if (t.running && !t.url) {
+            return '☁️ Tunnel sedang dimulai… URL muncul beberapa detik lagi. Coba lagi dengan /tunnel atau /check.';
+        }
+        if (t.error) return `❌ Tunnel gagal: ${escapeHtml(t.error)}`;
+        return '☁️ Tunnel tidak aktif. Kirim /tunnel lagi untuk memulai, atau matikan dengan tombol di bawah.';
+    }
+
+    async handleTunnel(chatId, { silentStart = false } = {}) {
+        const before = this.bridge.tunnelStatus ? this.bridge.tunnelStatus() : {};
+        if (!before.running && !silentStart) {
+            const status = await this.api('sendMessage', { chat_id: chatId, text: '☁️ Menyalakan cloudflared…' });
+            const result = this.bridge.startTunnel ? this.bridge.startTunnel() : { ok: false, error: 'Bridge versi lama — update bridge dulu.' };
+            if (!result.ok) {
+                await this.api('editMessageText', { chat_id: chatId, message_id: status.message_id, text: `❌ ${escapeHtml(result.error || 'Gagal menyalakan tunnel')}`, reply_markup: this.mainMenuKeyboard() });
+                return;
+            }
+            // beri waktu URL muncul
+            await new Promise(r => setTimeout(r, 6000));
+            await this.api('editMessageText', { chat_id: chatId, message_id: status.message_id, text: this.tunnelReport(), parse_mode: 'HTML', reply_markup: this.tunnelKeyboard() });
+            return;
+        }
+        if (before.running && before.url) {
+            await this.api('sendMessage', { chat_id: chatId, text: this.tunnelReport(), parse_mode: 'HTML', reply_markup: this.tunnelKeyboard() });
+            return;
+        }
+        if (before.running) {
+            const status = await this.api('sendMessage', { chat_id: chatId, text: '☁️ Tunnel masih memulai… tunggu sebentar.' });
+            await new Promise(r => setTimeout(r, 6000));
+            await this.api('editMessageText', { chat_id: chatId, message_id: status.message_id, text: this.tunnelReport(), parse_mode: 'HTML', reply_markup: this.tunnelKeyboard() });
+            return;
+        }
+    }
+
+    tunnelKeyboard() {
+        const t = this.bridge.tunnelStatus ? this.bridge.tunnelStatus() : {};
+        return { inline_keyboard: [[
+            t.running && t.url
+                ? { text: '🛑 Matikan Tunnel', callback_data: 'tunnel:stop' }
+                : { text: '☁️ Nyalakan Tunnel', callback_data: 'tunnel:start' },
+            { text: '🔄 Refresh', callback_data: 'tunnel:refresh' },
+        ]] };
+    }
+
+    async onTunnelStarted(info) {
+        if (!this.authorizedChats.size) return;
+        for (const chatId of this.authorizedChats) {
+            try {
+                await this.api('sendMessage', { chat_id: chatId, text: this.tunnelReport(), parse_mode: 'HTML', reply_markup: this.tunnelKeyboard() });
+            } catch { /* offline chat — abaikan */ }
+        }
+    }
+
     // ---------- callbacks ----------
 
     async onCallback(query) {
@@ -421,6 +492,24 @@ class KesatriaTelegramBot {
 
         const data = String(query.data || '');
         if (data.startsWith('apr:')) return this.onApprovalCallback(query, data);
+
+        if (data.startsWith('tunnel:')) {
+            const action = data.split(':')[1];
+            if (action === 'stop') {
+                this.bridge.stopTunnel ? this.bridge.stopTunnel() : null;
+                await this.api('answerCallbackQuery', { callback_query_id: query.id, text: 'Tunnel dimatikan' });
+            } else if (action === 'start') {
+                await this.api('answerCallbackQuery', { callback_query_id: query.id, text: 'Menyalakan tunnel…' });
+                this.bridge.startTunnel ? this.bridge.startTunnel() : null;
+                await new Promise(r => setTimeout(r, 6000));
+            } else {
+                await this.api('answerCallbackQuery', { callback_query_id: query.id });
+            }
+            try {
+                await this.api('editMessageText', { chat_id: chatId, message_id: query.message.message_id, text: this.tunnelReport(), parse_mode: 'HTML', reply_markup: this.tunnelKeyboard() });
+            } catch { /* sudah diedit */ }
+            return;
+        }
 
         await this.api('answerCallbackQuery', { callback_query_id: query.id });
         if (data === 'menu:check') {
@@ -442,6 +531,9 @@ class KesatriaTelegramBot {
                 return;
             }
             for (const approval of approvals) await this.notifyApproval(approval, chatId);
+        } else if (data === 'menu:tunnel') {
+            await this.api('answerCallbackQuery', { callback_query_id: query.id });
+            await this.handleTunnel(chatId);
         } else if (data === 'menu:help') {
             await this.handleHelp(chatId);
         }

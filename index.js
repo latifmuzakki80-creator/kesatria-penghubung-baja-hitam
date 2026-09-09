@@ -1449,7 +1449,35 @@ function setupUiEvents() {
             void requestBridgePairCode();
             return;
         }
+
+        const tunnelButton = event.target.closest('[data-kesatria-tunnel-fetch]');
+        if (tunnelButton) {
+            void fetchTunnelUrl();
+            return;
+        }
     });
+
+    async function fetchTunnelUrl() {
+        const manageBase = bridge?.state?.activeEndpoint || bridge?.endpoints?.()[0] || trimBridgeUrl(settings().bridgeUrl);
+        if (!manageBase) {
+            showToast('Isi dulu Bridge URL Lokal / Remote', 'error');
+            return;
+        }
+        try {
+            const res = await fetch(`${manageBase}/tunnel/status`);
+            const data = await res.json();
+            const url = data?.tunnel?.url;
+            if (!url) throw new Error('Tunnel belum aktif — nyalakan lewat bot Telegram (/tunnel) atau tombol Tunnel.');
+            const input = document.getElementById('kesatria-bridge-url-remote');
+            if (input) input.value = url;
+            saveFormSettings();
+            showToast(`URL tunnel terpasang: ${url}`, 'success');
+            log('success', `Tunnel URL dipakai: ${url}`);
+        } catch (error) {
+            showToast(`Tunnel: ${error.message}`, 'error');
+            log('warning', `Ambil URL tunnel gagal: ${error.message}`);
+        }
+    }
 
     async function requestBridgePairCode() {
         try {

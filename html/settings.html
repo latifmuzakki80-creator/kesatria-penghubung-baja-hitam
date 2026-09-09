@@ -12,7 +12,7 @@
                     <div class="kesatria-brand-mark">⚔️</div>
                     <div>
                         <h2>Kesatria Command Center</h2>
-                        <p>Local-first SillyTavern control · v3.5.0</p>
+                        <p>Local-first SillyTavern control · v3.6.0</p>
                     </div>
                 </div>
                 <div class="kesatria-header-actions">
@@ -123,7 +123,7 @@
 
                         <div class="kesatria-form-grid">
                             <label class="kesatria-field is-wide"><span>🏠 Bridge URL Lokal (utama — langsung, tanpa tunnel)</span><input id="kesatria-bridge-url-local" type="url" placeholder="http://127.0.0.1:8787" autocomplete="off"></label>
-                            <label class="kesatria-field is-wide"><span>☁️ Bridge URL Remote (cadangan — Cloudflare tunnel, antar perangkat)</span><input id="kesatria-bridge-url-remote" type="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="off"></label>
+                            <label class="kesatria-field is-wide"><span>☁️ Bridge URL Remote (cadangan — Cloudflare tunnel, antar perangkat)</span><div class="kesatria-field-row"><input id="kesatria-bridge-url-remote" type="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="off"><button type="button" class="kesatria-secondary-button" data-kesatria-tunnel-fetch title="Ambil URL tunnel aktif dari bridge">☁️ Ambil URL Tunnel</button></div></label>
                             <label class="kesatria-field is-wide"><span>Bridge URL lama (legacy, opsional)</span><input id="kesatria-bridge-url" type="url" placeholder="https://your-bridge.example.com" autocomplete="off"></label>
                             <label class="kesatria-field"><span>Operating Mode</span><select id="kesatria-mode"><option value="local">Local only</option><option value="hybrid">Hybrid</option><option value="bridge">Bridge only</option></select></label>
                             <label class="kesatria-field"><span>Polling interval</span><div class="kesatria-input-unit"><input id="kesatria-polling-interval" type="number" min="750" max="30000" step="250"><em>ms</em></div></label>
@@ -235,3 +235,4 @@
     <div id="kesatria-toast-host" class="kesatria-toast-host" aria-live="polite"></div>
     </dialog>
 </div>
+
