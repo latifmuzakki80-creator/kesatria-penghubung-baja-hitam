@@ -12,7 +12,7 @@
                     <div class="kesatria-brand-mark">⚔️</div>
                     <div>
                         <h2>Kesatria Command Center</h2>
-                        <p>Local-first SillyTavern control · v3.0.3</p>
+                        <p>Local-first SillyTavern control · v3.6.0</p>
                     </div>
                 </div>
                 <div class="kesatria-header-actions">
@@ -28,6 +28,9 @@
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="queue"><span>≡</span><b>Queue</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="activity"><span>◌</span><b>Activity</b></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="connection"><span>⇄</span><b>Connection</b></button>
+                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="providers"><span>⚡</span><b>Providers</b></button>
+                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="runs"><span>▶</span><b>Runs</b></button>
+                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="approvals"><span>🛡</span><b>Approvals</b><em id="kesatria-approvals-badge" class="kesatria-approvals-badge" style="display:none"></em></button>
                     <button type="button" class="kesatria-nav-item" data-kesatria-tab="settings"><span>⚙</span><b>Settings</b></button>
                     <div class="kesatria-sidebar-footer">
                         <span>Ctrl/⌘ + K</span>
@@ -116,15 +119,72 @@
                             </div>
                             <button id="kesatria-bridge-toggle" type="button" class="kesatria-primary-button">Connect Bridge</button>
                         </div>
+                        <div id="kesatria-endpoint-active" class="kesatria-endpoint-chip" style="display:none"></div>
 
                         <div class="kesatria-form-grid">
-                            <label class="kesatria-field is-wide"><span>Bridge Server URL</span><input id="kesatria-bridge-url" type="url" placeholder="https://your-bridge.example.com" autocomplete="off"></label>
+                            <label class="kesatria-field is-wide"><span>🏠 Bridge URL Lokal (utama — langsung, tanpa tunnel)</span><input id="kesatria-bridge-url-local" type="url" placeholder="http://127.0.0.1:8787" autocomplete="off"></label>
+                            <label class="kesatria-field is-wide"><span>☁️ Bridge URL Remote (cadangan — Cloudflare tunnel, antar perangkat)</span><div class="kesatria-field-row"><input id="kesatria-bridge-url-remote" type="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="off"><button type="button" class="kesatria-secondary-button" data-kesatria-tunnel-fetch title="Ambil URL tunnel aktif dari bridge">☁️ Ambil URL Tunnel</button></div></label>
+                            <label class="kesatria-field is-wide"><span>Bridge URL lama (legacy, opsional)</span><input id="kesatria-bridge-url" type="url" placeholder="https://your-bridge.example.com" autocomplete="off"></label>
                             <label class="kesatria-field"><span>Operating Mode</span><select id="kesatria-mode"><option value="local">Local only</option><option value="hybrid">Hybrid</option><option value="bridge">Bridge only</option></select></label>
                             <label class="kesatria-field"><span>Polling interval</span><div class="kesatria-input-unit"><input id="kesatria-polling-interval" type="number" min="750" max="30000" step="250"><em>ms</em></div></label>
                             <label class="kesatria-field is-wide"><span>Authentication Token</span><input id="kesatria-auth-token" type="password" placeholder="Optional bearer token" autocomplete="new-password"></label>
+                            <label class="kesatria-field is-wide"><span>Telegram Pairing Code</span><div class="kesatria-field-row"><input id="kesatria-bridge-pair-code" type="text" readonly placeholder="Klik Generate, lalu /start &lt;KODE&gt; ke bot"><button type="button" class="kesatria-secondary-button" data-kesatria-bridge-pair>Generate</button></div></label>
                             <label class="kesatria-field is-wide"><span>Session ID</span><div class="kesatria-field-row"><input id="kesatria-session-id" type="text" readonly><button id="kesatria-reset-session" type="button" class="kesatria-secondary-button">Regenerate</button></div></label>
                         </div>
                         <div class="kesatria-form-actions"><button id="kesatria-test-bridge" type="button" class="kesatria-secondary-button">Test connection</button><button id="kesatria-save-settings" type="button" class="kesatria-primary-button">Save connection</button></div>
+                    </section>
+
+                    <section class="kesatria-page" data-kesatria-page="providers">
+                        <div class="kesatria-page-heading is-row">
+                            <div><span class="kesatria-eyebrow">LLM PROVIDERS</span><h3>Model Providers</h3><p>Manage saved providers for agent runs and chat.</p></div>
+                            <button id="kesatria-add-provider" type="button" class="kesatria-primary-button">Add provider</button>
+                        </div>
+
+                        <div id="kesatria-provider-list" class="kesatria-provider-list"></div>
+
+                        <div id="kesatria-provider-form" class="kesatria-provider-form" style="display:none">
+                            <h4 id="kesatria-provider-form-title">Add Provider</h4>
+                            <div class="kesatria-form-grid">
+                                <label class="kesatria-field"><span>Type</span><select id="kesatria-provider-type"><option value="openai-compat">OpenAI-compatible</option><option value="sillytavern">SillyTavern (active preset)</option><option value="gemini">Google Gemini</option><option value="hermes-bridge">Hermes Terminal</option></select></label>
+                                <label class="kesatria-field"><span>Name</span><input id="kesatria-provider-name" type="text" placeholder="VansRouter"></label>
+                                <label class="kesatria-field is-wide" data-provider-field="baseUrl"><span>Base URL</span><input id="kesatria-provider-baseurl" type="url" placeholder="http://127.0.0.1:20128/v1"></label>
+                                <label class="kesatria-field is-wide" data-provider-field="apiKey"><span>API Key</span><input id="kesatria-provider-apikey" type="password" placeholder="sk-..." autocomplete="new-password"></label>
+                                <label class="kesatria-field" data-provider-field="defaultModel"><span>Default Model</span><input id="kesatria-provider-model" type="text" placeholder="ax/glm-5.2"></label>
+                            </div>
+                            <div class="kesatria-form-actions">
+                                <button id="kesatria-provider-cancel" type="button" class="kesatria-secondary-button">Cancel</button>
+                                <button id="kesatria-provider-test" type="button" class="kesatria-secondary-button">Test</button>
+                                <button id="kesatria-provider-save" type="button" class="kesatria-primary-button">Save provider</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="kesatria-page" data-kesatria-page="runs">
+                        <div class="kesatria-page-heading is-row">
+                            <div><span class="kesatria-eyebrow">AGENT RUNS</span><h3>Runs</h3><p>Visible progress for model-driven actions.</p></div>
+                            <button id="kesatria-clear-runs" type="button" class="kesatria-secondary-button">Clear completed</button>
+                        </div>
+                        <div id="kesatria-runs-list" class="kesatria-runs-list"></div>
+                    </section>
+
+                    <section class="kesatria-page" data-kesatria-page="approvals">
+                        <div class="kesatria-page-heading is-row">
+                            <div><span class="kesatria-eyebrow">PERMISSION GATE</span><h3>Approvals</h3><p>High-risk actions wait here until you decide. No answer in 10 minutes = expired.</p></div>
+                            <div class="kesatria-button-row">
+                                <button id="kesatria-refresh-audit" type="button" class="kesatria-secondary-button">Refresh</button>
+                                <button id="kesatria-clear-audit" type="button" class="kesatria-secondary-button">Clear audit</button>
+                            </div>
+                        </div>
+
+                        <h4 class="kesatria-section-label">Pending requests</h4>
+                        <div id="kesatria-approvals-list" class="kesatria-approvals-list"></div>
+
+                        <h4 class="kesatria-section-label">Action scopes</h4>
+                        <p class="kesatria-scope-hint">always-allow = skip approval · ask-every-time = wait for approval · never = block</p>
+                        <div id="kesatria-scope-list" class="kesatria-scope-list"></div>
+
+                        <h4 class="kesatria-section-label">Audit trail</h4>
+                        <div id="kesatria-audit-list" class="kesatria-audit-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="settings">
@@ -149,6 +209,7 @@
                                 <label class="kesatria-toggle-row"><span><strong>Run generation</strong><small>Quiet, continue, and regenerate actions.</small></span><input type="checkbox" data-kesatria-permission="generation.run"><i></i></label>
                                 <label class="kesatria-toggle-row"><span><strong>Stop generation</strong><small>Interrupt an active generation.</small></span><input type="checkbox" data-kesatria-permission="generation.stop"><i></i></label>
                                 <label class="kesatria-toggle-row"><span><strong>Save chat</strong><small>Persist the active conversation.</small></span><input type="checkbox" data-kesatria-permission="system.save"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Create characters</strong><small>Character card creation via API. Off by default.</small></span><input type="checkbox" data-kesatria-permission="character.write"><i></i></label>
                             </article>
                         </div>
                         <div class="kesatria-form-actions"><button id="kesatria-save-policy" type="button" class="kesatria-primary-button">Save settings</button></div>
@@ -174,3 +235,4 @@
     <div id="kesatria-toast-host" class="kesatria-toast-host" aria-live="polite"></div>
     </dialog>
 </div>
+

@@ -1,0 +1,7 @@
+node_modules/
+bridge/logs/
+bridge/config.json
+bridge/config.local.json
+.tmp-*
+
+bridge/tools/

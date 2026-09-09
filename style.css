@@ -534,3 +534,560 @@ dialog.kesatria-modal-overlay::backdrop {
     .kesatria-sheet-card { max-height: calc(100dvh - 20px); overflow: auto; }
     .kesatria-result-panel { width: 100dvw !important; height: 100dvh !important; }
 }
+
+/* Providers tab */
+.kesatria-provider-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.kesatria-provider-card {
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    padding: 16px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-provider-card.is-default {
+    border-color: var(--kesatria-accent, #7c3aed);
+    background: var(--kesatria-surface-hover, #22223a);
+}
+
+.kesatria-provider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.kesatria-provider-header h4 {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kesatria-provider-header small {
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 12px;
+}
+
+.kesatria-badge {
+    background: var(--kesatria-accent, #7c3aed);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.kesatria-provider-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.kesatria-provider-form {
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-provider-form h4 {
+    margin: 0 0 16px 0;
+    font-size: 16px;
+}
+
+/* Runs tab */
+.kesatria-runs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.kesatria-run-card {
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    padding: 16px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-run-card.is-running {
+    border-color: var(--kesatria-accent, #7c3aed);
+}
+
+.kesatria-run-card.is-error {
+    border-color: #dc2626;
+}
+
+.kesatria-run-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+
+.kesatria-run-header h4 {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kesatria-run-header small {
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 12px;
+}
+
+.kesatria-run-status {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.kesatria-run-card.is-running .kesatria-run-status {
+    background: var(--kesatria-accent, #7c3aed);
+    color: white;
+}
+
+.kesatria-run-card.is-done .kesatria-run-status {
+    background: #16a34a;
+    color: white;
+}
+
+.kesatria-run-card.is-error .kesatria-run-status {
+    background: #dc2626;
+    color: white;
+}
+
+.kesatria-run-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.kesatria-run-step {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.kesatria-run-step.is-active {
+    background: rgba(124, 58, 237, 0.1);
+}
+
+.kesatria-step-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.kesatria-run-step.is-done .kesatria-step-icon {
+    background: #16a34a;
+    color: white;
+}
+
+.kesatria-run-step.is-active .kesatria-step-icon {
+    background: var(--kesatria-accent, #7c3aed);
+    color: white;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+.kesatria-run-step.is-error .kesatria-step-icon {
+    background: #dc2626;
+    color: white;
+}
+
+.kesatria-run-step strong {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 2px;
+}
+
+.kesatria-run-step small {
+    display: block;
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 12px;
+}
+
+.kesatria-run-step em {
+    display: block;
+    color: #dc2626;
+    font-size: 12px;
+    font-style: normal;
+    margin-top: 4px;
+}
+
+.kesatria-run-error {
+    margin-top: 12px;
+    padding: 10px;
+    background: rgba(220, 38, 38, 0.1);
+    border-left: 3px solid #dc2626;
+    border-radius: 4px;
+    color: #fca5a5;
+    font-size: 12px;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* ─── Fase 4: Approvals tab ─────────────────────────────────────────────── */
+
+.kesatria-approvals-badge {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: auto;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    font-style: normal;
+}
+
+.kesatria-approval-card {
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-left: 3px solid #f59e0b;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-approval-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.kesatria-approval-header h4 {
+    margin: 0 0 4px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.kesatria-approval-header small {
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 11px;
+}
+
+.kesatria-approval-reason {
+    margin: 8px 0 0 0;
+    font-size: 12px;
+    color: var(--kesatria-text-dim, #8888a8);
+}
+
+.kesatria-approval-payload {
+    margin: 8px 0 0 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.3);
+    font-size: 11px;
+    max-height: 160px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.kesatria-approval-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.kesatria-approvals-list,
+.kesatria-scope-list,
+.kesatria-audit-list {
+    margin-bottom: 20px;
+}
+
+.kesatria-section-label {
+    margin: 18px 0 8px 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--kesatria-text-dim, #8888a8);
+}
+
+.kesatria-scope-hint {
+    margin: 0 0 10px 0;
+    font-size: 11px;
+    color: var(--kesatria-text-dim, #8888a8);
+}
+
+.kesatria-scope-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: var(--kesatria-surface, #1a1a2e);
+}
+
+.kesatria-scope-row select {
+    background: var(--kesatria-surface-deep, #12121f);
+    color: var(--kesatria-text, #e0e0f0);
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+.kesatria-button-row {
+    display: flex;
+    gap: 8px;
+}
+
+/* --- Fase 5.5: endpoint chip (jalur lokal / remote aktif) --- */
+.kesatria-endpoint-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 0 0;
+    padding: 6px 12px;
+    border: 1px solid var(--kesatria-border, #2a2a3e);
+    border-radius: 999px;
+    background: var(--kesatria-surface-deep, #12121f);
+    color: var(--kesatria-text-dim, #8888a8);
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* --------------------------------------------------------------
+   FASE 5.5+ � UI REFRESH LAYER (v3.6.0)
+   Palet baja hitam diperbarui: aksen emas lebih hangat, panel
+   bertekstur, header gradien, kartu terangkat saat hover.
+   Layer ini menimpa definisi di atas � urutan terakhir menang.
+   -------------------------------------------------------------- */
+
+#kesatria-v3-root {
+    --kesa-bg: #07080d;
+    --kesa-panel: #0d1118;
+    --kesa-panel-2: #121722;
+    --kesa-panel-3: #171e2c;
+    --kesa-border: rgba(148, 163, 184, 0.14);
+    --kesa-border-strong: rgba(255, 184, 77, 0.38);
+    --kesa-text: #f4f1ea;
+    --kesa-muted: #9aa3b2;
+    --kesa-dim: #6b7484;
+    --kesa-gold: #ffb84d;
+    --kesa-gold-2: #ffd98f;
+    --kesa-green: #5eea97;
+    --kesa-red: #ff7373;
+    --kesa-blue: #7cc0ff;
+    --kesa-purple: #c39bff;
+    --kesa-accent-grad: linear-gradient(135deg, #ffb84d 0%, #ff8a3d 55%, #ff6d6d 100%);
+    --kesa-glass: rgba(18, 23, 34, 0.86);
+}
+
+/* -- Modal & backdrop -- */
+.kesatria-modal-overlay {
+    background: radial-gradient(1200px 700px at 70% -10%, rgba(255, 184, 77, 0.07), transparent 60%),
+                radial-gradient(900px 600px at 10% 110%, rgba(122, 162, 255, 0.06), transparent 55%),
+                rgba(4, 5, 9, 0.82) !important;
+    backdrop-filter: blur(14px) saturate(1.15);
+}
+
+.kesatria-app {
+    border: 1px solid rgba(255, 184, 77, 0.16);
+    box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+
+/* -- Header: gradien baja + garis emas -- */
+.kesatria-app-header {
+    background: linear-gradient(180deg, rgba(255, 184, 77, 0.10), rgba(255, 184, 77, 0.02) 55%, transparent),
+                linear-gradient(180deg, #141a26, #0d1118);
+    border-bottom: 1px solid rgba(255, 184, 77, 0.22);
+}
+
+.kesatria-brand-mark {
+    background: var(--kesa-accent-grad);
+    box-shadow: 0 6px 22px rgba(255, 138, 61, 0.35);
+}
+
+.kesatria-app-header h2 {
+    background: linear-gradient(90deg, #ffd98f, #ffb84d 60%, #ff9a5c);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.3px;
+}
+
+/* -- Sidebar nav -- */
+.kesatria-nav-item {
+    border: 1px solid transparent;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.kesatria-nav-item:hover {
+    background: rgba(255, 184, 77, 0.07);
+    transform: translateX(2px);
+}
+.kesatria-nav-item.is-active {
+    background: linear-gradient(90deg, rgba(255, 184, 77, 0.16), rgba(255, 184, 77, 0.03));
+    border-color: rgba(255, 184, 77, 0.28);
+    box-shadow: inset 2px 0 0 var(--kesa-gold);
+}
+.kesatria-nav-item.is-active b { color: var(--kesa-gold-2); }
+
+/* -- Koneksi pill: hidup + berdenyut saat connected -- */
+.kesatria-connection-pill {
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.kesatria-connection-pill[data-status='connected'] {
+    background: linear-gradient(135deg, rgba(94, 234, 151, 0.16), rgba(94, 234, 151, 0.06));
+    border-color: rgba(94, 234, 151, 0.45);
+    color: #b8ffd6;
+    box-shadow: 0 0 14px rgba(94, 234, 151, 0.18);
+    animation: kesa-breathe 2.6s ease-in-out infinite;
+}
+@keyframes kesa-breathe {
+    0%, 100% { box-shadow: 0 0 10px rgba(94, 234, 151, 0.12); }
+    50% { box-shadow: 0 0 20px rgba(94, 234, 151, 0.30); }
+}
+
+/* -- Kartu stat & hero -- */
+.kesatria-stat-card {
+    background: linear-gradient(165deg, var(--kesa-panel-3), var(--kesa-panel));
+    border: 1px solid var(--kesa-border);
+    border-radius: 14px;
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.kesatria-stat-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 184, 77, 0.30);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.kesatria-stat-card strong { color: var(--kesa-gold-2); }
+
+.kesatria-character-hero {
+    background:
+        radial-gradient(500px 200px at 90% 0%, rgba(255, 184, 77, 0.10), transparent 60%),
+        linear-gradient(160deg, #161d2b, #0d1118);
+    border: 1px solid rgba(255, 184, 77, 0.18);
+    border-radius: 16px;
+}
+.kesatria-character-avatar {
+    border: 2px solid rgba(255, 184, 77, 0.40);
+    box-shadow: 0 0 24px rgba(255, 184, 77, 0.18);
+}
+
+/* -- Tombol -- */
+.kesatria-primary-button {
+    background: var(--kesa-accent-grad);
+    border: none;
+    color: #1a1206;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(255, 138, 61, 0.30);
+    transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kesatria-primary-button:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(255, 138, 61, 0.42);
+}
+.kesatria-primary-button:active { transform: translateY(0); }
+
+.kesatria-secondary-button {
+    border: 1px solid rgba(255, 184, 77, 0.30);
+    background: rgba(255, 184, 77, 0.06);
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+.kesatria-secondary-button:hover {
+    background: rgba(255, 184, 77, 0.14);
+    border-color: rgba(255, 184, 77, 0.5);
+}
+
+/* -- Kartu aksi / command -- */
+.kesatria-quick-card,
+.kesatria-command-card {
+    background: linear-gradient(165deg, var(--kesa-panel-3), var(--kesa-panel));
+    border: 1px solid var(--kesa-border);
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.kesatria-quick-card:hover,
+.kesatria-command-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 184, 77, 0.35);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.kesatria-quick-card span {
+    background: rgba(255, 184, 77, 0.12);
+    border-radius: 12px;
+}
+
+/* -- Launcher -- */
+.kesatria-launcher {
+    background: linear-gradient(145deg, #241d14, #0c0f15 70%);
+    border: 1px solid rgba(255, 184, 77, 0.6);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), 0 0 30px rgba(255, 184, 77, 0.22);
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.kesatria-launcher:hover {
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), 0 0 40px rgba(255, 184, 77, 0.35);
+    transform: scale(1.04);
+}
+
+/* -- Banner koneksi + endpoint chip -- */
+.kesatria-connection-banner {
+    background:
+        radial-gradient(400px 160px at 85% 50%, rgba(255, 184, 77, 0.08), transparent 60%),
+        linear-gradient(160deg, var(--kesa-panel-3), var(--kesa-panel));
+    border: 1px solid rgba(255, 184, 77, 0.20);
+    border-radius: 16px;
+}
+
+/* -- Scrollbar halus -- */
+.kesatria-app *::-webkit-scrollbar { width: 8px; height: 8px; }
+.kesatria-app *::-webkit-scrollbar-thumb {
+    background: rgba(255, 184, 77, 0.25);
+    border-radius: 8px;
+}
+.kesatria-app *::-webkit-scrollbar-thumb:hover { background: rgba(255, 184, 77, 0.45); }
+.kesatria-app *::-webkit-scrollbar-track { background: transparent; }
+
+/* -- Field input fokus emas -- */
+#kesatria-v3-root input:focus,
+#kesatria-v3-root select:focus,
+#kesatria-v3-root textarea:focus {
+    border-color: rgba(255, 184, 77, 0.55) !important;
+    box-shadow: 0 0 0 3px rgba(255, 184, 77, 0.14) !important;
+    outline: none !important;
+}
+
+/* -- Motion off -- */
+html.kesatria-reduce-motion .kesatria-connection-pill[data-status='connected'] { animation: none; }
+html.kesatria-reduce-motion .kesatria-quick-card,
+html.kesatria-reduce-motion .kesatria-command-card,
+html.kesatria-reduce-motion .kesatria-stat-card,
+html.kesatria-reduce-motion .kesatria-primary-button { transition: none; }

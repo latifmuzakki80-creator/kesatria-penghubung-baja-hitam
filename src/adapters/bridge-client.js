@@ -5,9 +5,17 @@ const DEFAULT_HEADERS = {
 };
 
 function trimUrl(url = '') {
-    return url.trim().replace(/\/$/, '');
+    return String(url || '').trim().replace(/\/+$/, '');
 }
 
+/**
+ * BridgeClient — konektor extension ke bridge.
+ *
+ * Fase 5.5: dukung DUA jalur sekaligus (mis. lokal http://127.0.0.1:8787 dan
+ * cadangan Cloudflare tunnel untuk akses antar perangkat). Urutan coba:
+ * endpoint aktif terakhir yang sehat → lokal → remote → legacy bridgeUrl.
+ * Failover hanya untuk kegagalan jaringan; error HTTP (404/401) tidak pindah jalur.
+ */
 export class BridgeClient {
     constructor({ getSettings, onRequest, onState, logger } = {}) {
         this.getSettings = getSettings;
@@ -18,6 +26,7 @@ export class BridgeClient {
         this.timer = null;
         this.controller = null;
         this.failureCount = 0;
+        this.activeEndpoint = null; // URL yang sedang dipakai
         this.state = {
             status: 'offline',
             latency: null,
@@ -25,7 +34,18 @@ export class BridgeClient {
             connectedAt: null,
             lastPollAt: null,
             pollCount: 0,
+            activeEndpoint: null,
         };
+    }
+
+    endpoints() {
+        const settings = this.getSettings();
+        const list = [
+            settings.bridgeUrlLocal,
+            settings.bridgeUrlRemote,
+            settings.bridgeUrl, // legacy, tetap didukung
+        ].map(trimUrl).filter(Boolean);
+        return [...new Set(list)];
     }
 
     headers(extra = {}) {
@@ -40,36 +60,65 @@ export class BridgeClient {
         this.onState({ ...this.state });
     }
 
+    /**
+     * Fetch ke endpoint aktif. Kalau jaringan gagal, coba endpoint lain secara
+     * berurutan. Endpoint pertama yang sukses jadi activeEndpoint.
+     */
     async fetchJson(path, options = {}, timeoutMs = 15000) {
-        const settings = this.getSettings();
-        const baseUrl = trimUrl(settings.bridgeUrl);
-        if (!baseUrl) throw new Error('Bridge URL is empty');
+        const endpoints = this.endpoints();
+        if (!endpoints.length) throw new Error('Bridge URL is empty');
 
-        const controller = new AbortController();
-        this.controller = controller;
-        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-        const startedAt = performance.now();
+        // Endpoint aktif dicoba duluan, sisanya mengikuti urutan lokal → remote → legacy.
+        const order = this.activeEndpoint && endpoints.includes(this.activeEndpoint)
+            ? [this.activeEndpoint, ...endpoints.filter(url => url !== this.activeEndpoint)]
+            : endpoints;
 
-        try {
-            const response = await fetch(`${baseUrl}${path}`, {
-                ...options,
-                headers: this.headers(options.headers),
-                signal: controller.signal,
-            });
+        let lastNetworkError = null;
+        for (const baseUrl of order) {
+            const controller = new AbortController();
+            this.controller = controller;
+            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+            const startedAt = performance.now();
 
-            const latency = Math.round(performance.now() - startedAt);
-            const contentType = response.headers.get('content-type') || '';
-            const data = contentType.includes('application/json') ? await response.json() : null;
+            try {
+                const response = await fetch(`${baseUrl}${path}`, {
+                    ...options,
+                    headers: this.headers(options.headers),
+                    signal: controller.signal,
+                });
 
-            if (!response.ok) {
-                throw new Error(data?.message || `Bridge HTTP ${response.status}`);
+                const latency = Math.round(performance.now() - startedAt);
+                const contentType = response.headers.get('content-type') || '';
+                const data = contentType.includes('application/json') ? await response.json() : null;
+
+                if (!response.ok) {
+                    // Error protokol — endpoint reachable, jangan failover.
+                    if (this.activeEndpoint !== baseUrl) {
+                        this.activeEndpoint = baseUrl;
+                        this.setState({ activeEndpoint: baseUrl });
+                        this.logger('info', `Bridge endpoint switched: ${baseUrl}`);
+                    }
+                    throw new Error(data?.message || `Bridge HTTP ${response.status}`);
+                }
+
+                if (this.activeEndpoint !== baseUrl) {
+                    this.activeEndpoint = baseUrl;
+                    this.setState({ activeEndpoint: baseUrl });
+                    this.logger('success', `Bridge endpoint switched: ${baseUrl}`);
+                }
+                return { data, latency, response, endpoint: baseUrl };
+            } catch (error) {
+                const isNetworkError = error.name === 'TypeError' || error.name === 'AbortError';
+                if (!isNetworkError) throw error;
+                lastNetworkError = error;
+                this.logger('warn', `Endpoint ${baseUrl} tidak tembus (${error.message}); coba jalur lain…`);
+            } finally {
+                clearTimeout(timeoutId);
+                if (this.controller === controller) this.controller = null;
             }
-
-            return { data, latency, response };
-        } finally {
-            clearTimeout(timeoutId);
-            if (this.controller === controller) this.controller = null;
         }
+
+        throw lastNetworkError || new Error('Bridge unreachable');
     }
 
     async register() {
@@ -88,14 +137,14 @@ export class BridgeClient {
     }
 
     async test() {
-        const { data, latency } = await this.fetchJson('/health', {}, 10000);
-        return { ...(data || {}), latency };
+        const { data, latency, endpoint } = await this.fetchJson('/health', {}, 10000);
+        return { ...(data || {}), latency, endpoint };
     }
 
     async start() {
         this.stop({ silent: true });
         const settings = this.getSettings();
-        if (!settings.bridgeUrl) throw new Error('Bridge URL is empty');
+        if (!this.endpoints().length) throw new Error('Bridge URL is empty');
 
         this.running = true;
         this.failureCount = 0;
@@ -149,10 +198,21 @@ export class BridgeClient {
                 pollCount: this.state.pollCount + 1,
             });
 
-            if (!wasConnected) this.logger('success', `Bridge connected (${latency}ms)`);
+            if (!wasConnected) {
+                this.logger('success', `Bridge connected (${latency}ms)`);
+                // Sesinya mungkin hilang di bridge setelah reconnect — daftar ulang diam-diam.
+                try { await this.register(); } catch { /* coba lagi di poll berikutnya */ }
+            }
 
             if (data?.has_pending_request && data.request) {
                 await this.onRequest(data.request);
+            }
+
+            for (const event of (Array.isArray(data?.events) ? data.events : [])) {
+                if (event?.type === 'action_request') continue; // sudah lewat data.request
+                try { this.onEvent?.(event); } catch (err) {
+                    this.logger('error', `Event handler failed: ${err.message}`);
+                }
             }
 
             this.schedule(Math.max(750, Number(settings.pollingInterval) || 2000));
@@ -173,5 +233,21 @@ export class BridgeClient {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
+    }
+
+    /**
+     * Push notifikasi ke bridge (diteruskan ke Telegram). Fire-and-forget;
+     * gagal hanya log, tidak pernah mengganggu chat SillyTavern.
+     */
+    async notify({ kind = 'info', title = '', text = '', meta = null } = {}) {
+        try {
+            await this.fetchJson('/notify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ kind, title, text, meta, session_id: this.getSettings().sessionId }),
+            }, 8000);
+        } catch (error) {
+            this.logger('warn', `Notify gagal: ${error.message}`);
+        }
     }
 }

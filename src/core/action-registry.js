@@ -1,8 +1,9 @@
 export class ActionRegistry {
-    constructor({ permissionResolver, contextProvider } = {}) {
+    constructor({ permissionResolver, contextProvider, beforeExecute } = {}) {
         this.actions = new Map();
         this.permissionResolver = permissionResolver || (() => true);
         this.contextProvider = contextProvider || (() => ({}));
+        this.beforeExecute = beforeExecute || null;
     }
 
     register(definition) {
@@ -57,6 +58,10 @@ export class ActionRegistry {
 
         if (!allowed) {
             throw new Error(`Permission denied: ${action.permission || action.id}`);
+        }
+
+        if (this.beforeExecute) {
+            await this.beforeExecute({ action, payload, source, execution });
         }
 
         const context = await this.contextProvider({ action, payload, source, execution });
