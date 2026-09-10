@@ -1,0 +1,11 @@
+{
+  "port": 8787,
+  "host": "127.0.0.1",
+  "authToken": "",
+  "allowedOrigins": ["http://127.0.0.1:8000", "http://localhost:8000"],
+  "approvalTimeoutMs": 600000,
+  "telegram": {
+    "enabled": true,
+    "botToken": ""
+  }
+}

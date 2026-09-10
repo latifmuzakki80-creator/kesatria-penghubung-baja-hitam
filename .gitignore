@@ -1,0 +1,13 @@
+node_modules/
+bridge/logs/
+bridge/config.json
+bridge/config.local.json
+.tmp-*
+
+bridge/tools/
+
+
+bridge/data/
+*.kesatria-tmp
+playwright-report/
+test-results/

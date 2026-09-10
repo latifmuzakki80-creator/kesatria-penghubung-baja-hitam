@@ -4,6 +4,10 @@ function makeId(prefix = 'task') {
 }
 
 function withTimeout(promise, timeoutMs, controller) {
+    const abortPromise = new Promise((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(new DOMException('Action cancelled', 'AbortError')), { once: true });
+    });
+    promise = Promise.race([promise, abortPromise]);
     if (!timeoutMs || timeoutMs <= 0) return promise;
 
     let timeoutId;
@@ -59,7 +63,7 @@ export class ActionQueue {
         });
     }
 
-    enqueue({ actionId, payload = {}, source = 'local', requestId, timeoutMs } = {}) {
+    enqueue({ actionId, payload = {}, source = 'local', requestId, timeoutMs, deadline } = {}) {
         if (!actionId) return Promise.reject(new Error('actionId is required'));
 
         const action = this.registry.get(actionId);
@@ -77,6 +81,7 @@ export class ActionQueue {
                 source,
                 status: 'queued',
                 createdAt,
+                deadline: deadline || createdAt + (timeoutMs || this.defaultTimeout),
                 timeoutMs: timeoutMs || this.defaultTimeout,
                 resolve,
                 reject,
@@ -134,13 +139,15 @@ export class ActionQueue {
             this.emit();
 
             try {
+                if (Date.now() >= item.deadline) throw new Error('Action deadline expired');
                 const result = await withTimeout(
                     this.registry.execute(item.actionId, item.payload, {
                         source: item.source,
                         requestId: item.id,
                         signal: controller.signal,
+                        deadline: item.deadline,
                     }),
-                    item.timeoutMs,
+                    Math.max(1, item.deadline - Date.now()),
                     controller,
                 );
 
