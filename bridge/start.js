@@ -18,17 +18,29 @@
 const fs = require('fs');
 const path = require('path');
 const { KesatriaBridgeServer } = require('./server');
+const crypto = require('crypto');
 const { KesatriaTelegramBot } = require('./telegram-bot');
 
 const CONFIG_PATH = path.join(__dirname, 'config.json');
 
+function readConfig() {
+    try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); }
+    catch (error) {
+        if (error.code === 'ENOENT') return {};
+        throw new Error('bridge/config.json tidak dapat dibaca; perbaiki file sebelum menjalankan bridge');
+    }
+}
+
 function loadConfig() {
-    let file = {};
-    try { file = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { /* no config yet */ }
+    const file = readConfig();
     const config = {
         port: Number(process.env.KESATRIA_PORT) || Number(file.port) || 8787,
         host: process.env.KESATRIA_HOST || file.host || '127.0.0.1',
         authToken: process.env.KESATRIA_TOKEN || file.authToken || '',
+        allowedOrigins: file.allowedOrigins || ['http://127.0.0.1:8000', 'http://localhost:8000'],
+        bridgeId: file.bridgeId || null,
+        projectRoot: file.projectRoot || path.resolve(__dirname, '..'),
+        backupDir: file.backupDir || path.resolve(__dirname, '..', '..', 'kesatria-backups'),
         approvalTimeoutMs: Number(file.approvalTimeoutMs) || 10 * 60 * 1000,
         telegram: {
             botToken: process.env.TELEGRAM_BOT_TOKEN || file.telegram?.botToken || '',
@@ -39,29 +51,36 @@ function loadConfig() {
 }
 
 function saveConfig(patch) {
-    let current = {};
-    try { current = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { /* fresh */ }
+    const current = readConfig();
     const merged = { ...current, ...patch, telegram: { ...(current.telegram || {}), ...(patch.telegram || {}) } };
-    fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2));
+    fs.writeFileSync(CONFIG_PATH + '.tmp', JSON.stringify(merged, null, 2), { mode: 0o600 });
+    fs.renameSync(CONFIG_PATH + '.tmp', CONFIG_PATH);
 }
 
 function parseArgs(argv) {
     const args = { _: [] };
+    const flags = new Set(['status', 'list', 'all', 'wait', 'pair', 'help']);
+    const values = new Set(['payload', 'wait-timeout', 'approve', 'reject', 'action', 'session']);
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
-        if (arg === '--payload') args.payload = argv[++i];
-        else if (arg === '--wait') args.wait = true;
-        else if (arg === '--wait-timeout') args.waitTimeoutMs = Number(argv[++i]);
-        else if (arg.startsWith('--')) args[arg.slice(2)] = argv[++i] ?? true;
-        else args._.push(arg);
+        const key = arg.slice(2);
+        if (arg.startsWith('--') && flags.has(key)) args[key] = true;
+        else if (arg.startsWith('--') && values.has(key)) {
+            const value = argv[++i];
+            if (!value || value.startsWith('--')) throw new Error(`Nilai ${arg} wajib diisi`);
+            args[key === 'wait-timeout' ? 'waitTimeoutMs' : key] = key === 'wait-timeout' ? Number(value) : value;
+            if (key === 'wait-timeout' && (!Number.isFinite(args.waitTimeoutMs) || args.waitTimeoutMs <= 0)) throw new Error('Timeout harus bilangan positif');
+        } else throw new Error(`Argumen tidak dikenal: ${arg}`);
     }
     return args;
 }
 
 async function main() {
     const args = parseArgs(process.argv.slice(2));
+    if (args.help) { console.log('--status | --list [--all] | --pair [--session ID] | --approve ID | --reject ID | --action ID [--session ID] [--payload JSON] [--wait] [--wait-timeout MS]'); return; }
     const config = loadConfig();
-    const baseUrl = `http://${config.host}:${config.port}`;
+    const queryHost = config.host === '0.0.0.0' ? '127.0.0.1' : config.host === '::' ? '[::1]' : config.host;
+    const baseUrl = `http://${queryHost}:${config.port}`;
 
     async function bridgeFetch(pathname, options = {}) {
         const res = await fetch(`${baseUrl}${pathname}`, {
@@ -102,16 +121,17 @@ async function main() {
     if (args.action) {
         const body = {
             action: args.action,
+            sessionId: args.session,
             payload: args.payload ? JSON.parse(args.payload) : {},
             wait: Boolean(args.wait),
         };
-        if (args['wait-timeout']) body.waitTimeoutMs = Number(args['wait-timeout']);
+        if (args.waitTimeoutMs) body.waitTimeoutMs = args.waitTimeoutMs;
         const result = await bridgeFetch('/action', { method: 'POST', body: JSON.stringify(body) });
         console.log(JSON.stringify(result, null, 2));
         return;
     }
     if (args.pair) {
-        const result = await bridgeFetch('/pair/code', { method: 'POST' });
+        const result = await bridgeFetch('/pair/code', { method: 'POST', body: JSON.stringify({ sessionId: args.session }) });
         if (result.ok) {
             console.log(`Kode pairing Telegram (10 menit): ${result.code}`);
             console.log(`Kirim ke bot: /start ${result.code}`);
@@ -123,17 +143,26 @@ async function main() {
     }
 
     // ---------- server mode ----------
+    if (!config.authToken) {
+        config.authToken = crypto.randomBytes(32).toString('hex');
+        saveConfig({ authToken: config.authToken, allowedOrigins: config.allowedOrigins });
+        console.log('Token baru disimpan di bridge/config.json. Salin ke Connection di extension; jangan bagikan token.');
+    }
+    if (!config.bridgeId) { config.bridgeId = crypto.randomUUID(); saveConfig({ bridgeId: config.bridgeId }); }
     const server = new KesatriaBridgeServer({
         port: config.port,
         host: config.host,
         authToken: config.authToken,
         approvalTimeoutMs: config.approvalTimeoutMs,
+        allowedOrigins: config.allowedOrigins,
+        bridgeId: config.bridgeId,
         logger: (type, message) => {
             const stamp = new Date().toISOString();
             console.log(`[${stamp}] [${type}] ${message}`);
             if (type === 'error') console.error(message);
         },
     });
+
 
     server.on('approval:created', approval => {
         console.log(`[approval] NEW ${approval.actionId} (${approval.id})`);
@@ -149,6 +178,7 @@ async function main() {
             chatsPath: CONFIG_PATH,
             logger: (type, message) => console.log(`[${new Date().toISOString()}] [tg:${type}] ${message}`),
         });
+        server.bot = telegramBot;
         try {
             await telegramBot.start();
         } catch (err) {
@@ -170,7 +200,8 @@ async function main() {
     process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-main().catch(err => {
+if (require.main === module) main().catch(err => {
     console.error(err);
     process.exit(1);
 });
+module.exports = { parseArgs };

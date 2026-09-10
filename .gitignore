@@ -5,3 +5,9 @@ bridge/config.local.json
 .tmp-*
 
 bridge/tools/
+
+
+bridge/data/
+*.kesatria-tmp
+playwright-report/
+test-results/

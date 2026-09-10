@@ -4,8 +4,9 @@
  */
 
 export class StepEvents {
-    constructor({ maxRuns = 50 } = {}) {
-        this.runs = new Map(); // runId -> { id, label, status, steps[], startedAt, finishedAt }
+    constructor({ maxRuns = 50, load = () => [], save = () => {} } = {}) {
+        this.save = save;
+        this.runs = new Map(load().map(run => [run.id, run.status === 'running' ? { ...run, status: 'error', error: 'Interrupted by reload' } : run])); // runId -> { id, label, status, steps[], startedAt, finishedAt }
         this.listeners = new Set();
         this.maxRuns = maxRuns;
         this.runCounter = 0;
@@ -17,6 +18,7 @@ export class StepEvents {
     }
 
     emit(event) {
+        this.save(this.listRuns({ limit: this.maxRuns }));
         this.listeners.forEach(listener => {
             try {
                 listener(event);

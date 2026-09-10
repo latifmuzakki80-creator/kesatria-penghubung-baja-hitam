@@ -49,7 +49,7 @@ export class PermissionQueue {
         const requests = [...this.pending.values()].sort((a, b) => b.createdAt - a.createdAt);
         return {
             pendingCount: requests.length,
-            requests,
+            requests: requests.map(({ resolve, cleanup, ...record }) => record),
             oldestPendingAt: requests.length ? requests[requests.length - 1].createdAt : null,
         };
     }
@@ -65,7 +65,7 @@ export class PermissionQueue {
         const now = Date.now();
         let changed = false;
         for (const [id, request] of this.pending.entries()) {
-            if (request.status === 'pending' && now - request.createdAt > this.timeoutMs) {
+            if (request.status === 'pending' && now >= request.expiresAt) {
                 this.decide(id, 'expired', 'timeout');
                 changed = true;
             }
@@ -98,7 +98,10 @@ export class PermissionQueue {
         payload = null,
         diff = null,
         source = 'local',
+        signal,
+        deadline,
     }) {
+        signal?.throwIfAborted();
         // Denied outright?
         const immediateDeny = { granted: false, status: 'rejected', reason: 'scope: never' };
 
@@ -117,10 +120,15 @@ export class PermissionQueue {
             source,
             status: 'pending',
             createdAt: Date.now(),
+            expiresAt: Math.min(deadline || Infinity, Date.now() + this.timeoutMs),
             decidedAt: null,
             decidedBy: null,
         };
 
+        const result = new Promise(resolve => { request.resolve = resolve; });
+        const abort = () => this.decide(request.id, 'cancelled', 'abort');
+        request.cleanup = () => signal?.removeEventListener('abort', abort);
+        signal?.addEventListener('abort', abort, { once: true });
         this.pending.set(request.id, request);
         this.auditLog?.append('permission.requested', {
             requestId: request.id,
@@ -131,9 +139,7 @@ export class PermissionQueue {
         });
         this.emit();
 
-        return new Promise(resolve => {
-            request.resolve = resolve;
-        });
+        return result;
     }
 
     /** Resolve a pending request. status: approved | rejected | expired */
@@ -141,6 +147,9 @@ export class PermissionQueue {
         const request = this.pending.get(id);
         if (!request || request.status !== 'pending') return false;
 
+        if (!['approved', 'rejected', 'expired', 'cancelled'].includes(status)) return false;
+        if (Date.now() >= request.expiresAt) status = 'expired';
+        request.cleanup?.();
         request.status = status;
         request.decidedAt = Date.now();
         request.decidedBy = decidedBy;
@@ -199,6 +208,7 @@ export class PermissionQueue {
             clearInterval(this.sweepTimer);
             this.sweepTimer = null;
         }
+        for (const id of this.pending.keys()) this.decide(id, 'cancelled', 'dispose');
         this.listeners.clear();
     }
 }

@@ -26,7 +26,7 @@ import { AgentRunner } from './src/agent/runner.js';
 
 const EXTENSION_KEY = 'kesatria';
 const EXTENSION_NAME = 'kesatria-penghubung-baja-hitam';
-const VERSION = '3.4.0';
+const VERSION = '4.0.0-beta.1';
 const ROOT_PATH = `scripts/extensions/third-party/${EXTENSION_NAME}`;
 const MAX_ACTIVITY = 200;
 
@@ -36,7 +36,7 @@ function createSessionId() {
 }
 
 const defaultSettings = {
-    schemaVersion: 3,
+    schemaVersion: 5,
     enabled: false,
     mode: 'hybrid',
     bridgeUrl: '',
@@ -119,7 +119,12 @@ function migrateSettings() {
             migrated.bridgeUrlLocal = legacy;
         }
     }
-    migrated.schemaVersion = 4;
+    for (const [requestId, record] of Object.entries(migrated.remoteInFlight || {})) {
+        migrated.remoteResults ||= {};
+        migrated.remoteResults[requestId] = { type: 'action_response', protocol: 'kesatria/4', request_id: requestId, session_id: record.sessionId, action: record.action, status: 'error', message: 'Extension reloaded during action; inspect chat before starting a new job', data: null };
+    }
+    migrated.remoteInFlight = {};
+    migrated.schemaVersion = 5;
     extension_settings[EXTENSION_KEY] = migrated;
     saveSettingsDebounced();
 }
@@ -174,8 +179,9 @@ function capabilities() {
         : [];
 }
 
-function permissionAllowed(permission, { source }) {
-    if (source === 'local') return settings().mode !== 'bridge';
+function permissionAllowed(permission, { source, action }) {
+    if (action && settings().actionScopes?.[action.id] === 'never') return false;
+    if (source === 'local') return settings().mode !== 'bridge' && (!permission || settings().permissions?.[permission] !== false);
     if (!settings().enabled || settings().mode === 'local') return false;
     if (!permission) return true;
     return settings().permissions?.[permission] !== false;
@@ -185,7 +191,8 @@ function permissionAllowed(permission, { source }) {
  * High-risk actions must pass the approval gate before executing.
  * Scope per action: 'always-allow' bypasses, 'never' blocks, everything else queues.
  */
-async function approvalGate(action, payload, source) {
+async function approvalGate(action, payload, source, execution = {}) {
+    execution.signal?.throwIfAborted();
     if (action?.risk !== 'high') return;
 
     const scope = permissionQueue.evaluateScope(action.id, settings().actionScopes || {});
@@ -202,31 +209,35 @@ async function approvalGate(action, payload, source) {
         actionId: action.id,
         title: action.title,
         reason: action.description,
-        payload: truncatePayload(payload),
+        payload: approvalPayload(payload),
+        signal: execution.signal,
+        deadline: execution.deadline,
         source,
     });
 
+    if (bridge?.running) void bridge.fetchJson('/approval/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId: decision.request?.id, status: decision.status }) }).catch(() => {});
     if (!decision.granted) {
         throw new Error(`Permission request ${decision.status}: ${decision.reason}`);
     }
+    execution.signal?.throwIfAborted();
     log('success', `Approved: ${action.id} (${decision.status})`);
 }
 
-function truncatePayload(payload) {
+function approvalPayload(payload) {
     if (payload === null || payload === undefined) return null;
-    try {
-        const text = JSON.stringify(payload);
-        return text.length > 2000 ? `${text.slice(0, 1999)}…` : payload;
-    } catch {
-        return String(payload).slice(0, 500);
-    }
+    const text = JSON.stringify(payload);
+    if (text.length > 128000) throw new Error('Payload terlalu besar untuk ditinjau; pecah aksi menjadi lebih kecil');
+    return JSON.parse(text);
 }
 
 function registerActions() {
     registry = new ActionRegistry({
         permissionResolver: permissionAllowed,
-        contextProvider: ({ execution }) => ({ signal: execution.signal }),
-        beforeExecute: ({ action, payload, source }) => approvalGate(action, payload, source),
+        contextProvider: ({ execution, payload }) => {
+            if (payload.targetChatId && payload.targetChatId !== getContext().chatId) throw new Error('Target chat berubah');
+            return { signal: execution.signal };
+        },
+        beforeExecute: ({ action, payload, source, execution }) => approvalGate(action, payload, source, execution),
     });
 
     const actions = [
@@ -398,7 +409,7 @@ function registerActions() {
             icon: '✦',
             permission: 'generation.run',
             input: { field: 'prompt', label: 'Prompt', placeholder: 'Enter a private generation prompt…' },
-            execute: payload => sillyTavern.generateQuiet(payload.prompt || payload.message),
+            execute: (payload, context) => sillyTavern.generateQuiet(payload.prompt || payload.message, { signal: context.signal }),
         },
         {
             id: 'generation.continue',
@@ -407,7 +418,7 @@ function registerActions() {
             category: 'Generation',
             icon: '⏩',
             permission: 'generation.run',
-            execute: () => sillyTavern.continueGeneration(),
+            execute: (_payload, context) => sillyTavern.continueGeneration({ signal: context.signal }),
         },
         {
             id: 'generation.regenerate',
@@ -416,8 +427,8 @@ function registerActions() {
             category: 'Generation',
             icon: '↻',
             permission: 'generation.run',
-            risk: 'medium',
-            execute: () => sillyTavern.regenerate(),
+            risk: 'high',
+            execute: (_payload, context) => sillyTavern.regenerate({ signal: context.signal }),
         },
         {
             id: 'generation.stop',
@@ -444,7 +455,7 @@ function registerActions() {
             category: 'System',
             icon: '⟳',
             permission: 'system.save',
-            risk: 'medium',
+            risk: 'high',
             sources: ['local'],
             execute: () => sillyTavern.reload(),
         },
@@ -487,27 +498,33 @@ async function handleRemoteRequest(request) {
     const requestId = request.request_id || request.id || `remote-${Date.now()}`;
     pruneProcessedRequests();
 
-    if (processedRemoteRequests.has(requestId)) {
-        log('warning', `Duplicate remote request ignored: ${requestId}`);
-        return;
-    }
+    if (!/^[a-zA-Z0-9:_-]{1,160}$/.test(requestId) || ['__proto__','constructor','prototype'].includes(requestId)) throw new Error('Invalid request ID');
+    const cached = settings().remoteResults?.[requestId];
+    if (cached) { await bridge.sendResponse(cached); return; }
+    if (processedRemoteRequests.has(requestId)) throw new Error('Request pending reconciliation');
     processedRemoteRequests.set(requestId, Date.now());
 
     const actionId = legacyActionMap[request.action] || request.action;
+    settings().remoteInFlight ||= {};
+    settings().remoteInFlight[requestId] = { sessionId: settings().sessionId, action: actionId };
+    saveSettings();
     log('remote', `Remote request: ${actionId}`, { requestId });
 
     try {
-        const result = await queue.enqueue({
+        const result = actionId === 'generation.stop'
+            ? await registry.execute(actionId, request.payload || {}, { source: 'remote' })
+            : await queue.enqueue({
             actionId,
             payload: request.payload || {},
             source: 'remote',
             requestId,
             timeoutMs: request.timeout_ms,
+            deadline: request.deadline,
         });
 
-        await bridge.sendResponse({
+        await returnRemoteResponse({
             type: 'action_response',
-            protocol: 'kesatria/3',
+            protocol: 'kesatria/4',
             request_id: requestId,
             session_id: settings().sessionId,
             action: actionId,
@@ -517,9 +534,9 @@ async function handleRemoteRequest(request) {
         log('success', `Remote action completed: ${actionId}`);
     } catch (error) {
         try {
-            await bridge.sendResponse({
+            await returnRemoteResponse({
                 type: 'action_response',
-                protocol: 'kesatria/3',
+                protocol: 'kesatria/4',
                 request_id: requestId,
                 session_id: settings().sessionId,
                 action: actionId,
@@ -531,17 +548,32 @@ async function handleRemoteRequest(request) {
             log('error', `Could not return remote error: ${responseError.message}`);
         }
         log('error', `Remote action failed: ${actionId}`, error.message);
+        if (settings().remoteResults?.[requestId]) await bridge.sendResponse(settings().remoteResults[requestId]);
     }
+}
+
+async function returnRemoteResponse(response) {
+    delete settings().remoteInFlight?.[response.request_id];
+    const cache = settings().remoteResults ||= {};
+    // Persist outcome before network delivery; retries return it without re-executing the action.
+    if (!cache[response.request_id]) cache[response.request_id] = response;
+    while (Object.keys(cache).length > 200) delete cache[Object.keys(cache)[0]];
+    saveSettings();
+    await bridge.sendResponse(cache[response.request_id]);
 }
 
 function createBridge() {
     bridge = new BridgeClient({
-        getSettings: () => ({ ...settings(), capabilities: capabilities() }),
+        getSettings: () => ({ ...settings(), capabilities: capabilities(), chatId: getContext().chatId, character: getContext().name2 }),
         onRequest: handleRemoteRequest,
         onEvent: handleBridgeEvent,
         onState: bridgeState => {
             runtime.update({ bridge: bridgeState });
             renderBridgeState(bridgeState);
+            if (bridgeState.status === 'error' || bridgeState.status === 'offline') approvalForwarded.clear();
+            if (bridgeState.status === 'connected') for (const pending of permissionQueue?.listPending() || []) {
+                if (!approvalForwarded.has(pending.id)) { approvalForwarded.set(pending.id, true); void forwardApprovalToBridge(pending); }
+            }
             renderOverview();
         },
         logger: (type, message) => log(type, message),
@@ -553,6 +585,8 @@ function trimBridgeUrl(url = '') {
 }
 
 function handleBridgeEvent(event) {
+    if (event?.type === 'generation_stop') { if (permissionAllowed('generation.stop', { source: 'remote' })) return sillyTavern.stopGeneration(); return; }
+    if (event?.type === 'action_cancel') { queue.cancel(event.requestId); return; }
     if (event?.type !== 'approval_decision') return;
     const requestId = event.requestId;
     if (!requestId) return;
@@ -567,31 +601,16 @@ function handleBridgeEvent(event) {
  * Bridge meneruskan ke Telegram / CLI. Keputusan balik via /poll event.
  */
 async function forwardApprovalToBridge(request) {
-    const bridgeUrl = trimBridgeUrl(settings().bridgeUrl);
-    if (!bridgeUrl || settings().mode === 'local') return;
+    if (!bridge?.endpoints().length || settings().mode === 'local') return;
     try {
-        const headers = { 'Content-Type': 'application/json' };
-        if (settings().authToken) headers.Authorization = `Bearer ${settings().authToken}`;
-        const res = await fetch(`${bridgeUrl}/approval/request`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-                requestId: request.id,
-                session_id: settings().sessionId,
-                actionId: request.actionId,
-                title: request.title,
-                reason: request.reason,
-                payload: request.payload,
-                diff: request.diff,
-                source: request.source,
-                createdAt: request.createdAt,
-            }),
+        const { data } = await bridge.fetchJson('/approval/request', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...request, requestId: request.id, session_id: settings().sessionId }),
         });
-        const data = await res.json();
-        if (data.ok) log('info', `Approval diteruskan ke bridge: ${request.actionId} (${request.id})`);
-        else log('warning', `Bridge tolak approval: ${data.error}`);
+        if (!data.ok) throw new Error(data.error);
     } catch (error) {
-        log('warning', `Bridge offline — approval hanya di dashboard lokal: ${error.message}`);
+        approvalForwarded.delete(request.id);
+        log('warning', `Approval lokal tersedia; forward gagal: ${error.message}`);
     }
 }
 
@@ -710,7 +729,9 @@ async function runLocalAction(actionId, payload = {}) {
 
     log('local', `Local action queued: ${action.title}`);
     try {
-        const result = await queue.enqueue({ actionId, payload, source: 'local' });
+        const result = actionId === 'generation.stop'
+            ? await registry.execute(actionId, payload, { source: 'local' })
+            : await queue.enqueue({ actionId, payload, source: 'local' });
         log('success', `${action.title}: ${actionResultLabel(result)}`, result);
         showResult(action.title, result);
     } catch (error) {
@@ -732,11 +753,13 @@ function openCommandDialog(action) {
     input.placeholder = action.input.placeholder || '';
     input.value = '';
     dialog.classList.add('is-open');
+    dialog.setAttribute('aria-hidden', 'false');
     setTimeout(() => input.focus(), 50);
 }
 
 function closeCommandDialog() {
     document.getElementById('kesatria-command-dialog')?.classList.remove('is-open');
+    document.getElementById('kesatria-command-dialog')?.setAttribute('aria-hidden', 'true');
     pendingDialogAction = null;
 }
 
@@ -1464,8 +1487,7 @@ function setupUiEvents() {
             return;
         }
         try {
-            const res = await fetch(`${manageBase}/tunnel/status`);
-            const data = await res.json();
+            const { data } = await bridge.fetchJson('/tunnel/status');
             const url = data?.tunnel?.url;
             if (!url) throw new Error('Tunnel belum aktif — nyalakan lewat bot Telegram (/tunnel) atau tombol Tunnel.');
             const input = document.getElementById('kesatria-bridge-url-remote');
@@ -1481,10 +1503,7 @@ function setupUiEvents() {
 
     async function requestBridgePairCode() {
         try {
-            const bridgeUrl = trimBridgeUrl(settings().bridgeUrl);
-            if (!bridgeUrl) throw new Error('Bridge URL kosong');
-            const res = await fetch(`${bridgeUrl}/pair/code`, { method: 'POST' });
-            const data = await res.json();
+            const { data } = await bridge.fetchJson('/pair/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: settings().sessionId }) });
             if (!data.ok) throw new Error(data.error || 'Gagal buat kode');
             const input = document.getElementById('kesatria-bridge-pair-code');
             if (input) input.value = data.code;
@@ -1497,15 +1516,10 @@ function setupUiEvents() {
     }
 
     function syncApprovalToBridge(requestId, status) {
-        const bridgeUrl = trimBridgeUrl(settings().bridgeUrl);
-        if (!bridgeUrl) return;
-        try {
-            void fetch(`${bridgeUrl}/approval/sync`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ requestId, status, decidedBy: 'local-dashboard' }),
-            });
-        } catch { /* bridge offline — abaikan */ }
+        void bridge.fetchJson('/approval/sync', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ requestId, status, decidedBy: 'local-dashboard' }),
+        }).catch(error => log('warning', `Approval sync: ${error.message}`));
     }
 
     document.getElementById('kesatria-close-dialog')?.addEventListener('click', closeCommandDialog);
@@ -1594,19 +1608,12 @@ function bindSillyTavernEvents() {
         refreshContextDisplay();
         renderOverview();
         log('info', 'Active chat changed');
+        if (bridge?.running) void bridge.register().catch(() => {});
     });
-    bind(event_types?.MESSAGE_RECEIVED, (message) => {
+    bind(event_types?.MESSAGE_RECEIVED, (messageId) => {
         renderOverview();
         log('info', 'SillyTavern received a new message');
-        // Fase 5.5 — beri tahu Telegram bahwa model selesai menjawab.
-        if (message && !message.is_user && !message.is_system) {
-            void bridge?.notify?.({
-                kind: 'char_reply',
-                title: 'Model menjawab',
-                text: String(message.mes || ''),
-                meta: { character: message.name || sillyTavern?.getStatus?.()?.character || null },
-            });
-        }
+        // Native events belong to GenerationMonitor. Only verified jobs notify Telegram.
     });
     bind(event_types?.GENERATION_STARTED, () => renderOverview());
     bind(event_types?.GENERATION_ENDED, () => renderOverview());
@@ -1616,6 +1623,8 @@ async function initializeInternal() {
     migrateSettings();
     sillyTavern = new SillyTavernAdapter({
         getContext,
+        eventSource,
+        eventTypes: event_types,
         generateQuietPrompt,
         saveChat,
         reloadCurrentChat,
@@ -1631,7 +1640,7 @@ async function initializeInternal() {
         },
     });
 
-    stepEvents = new StepEvents({ maxRuns: 50 });
+    stepEvents = new StepEvents({ maxRuns: 50, load: () => settings().runs || [], save: runs => { settings().runs = runs; saveSettings(); } });
     agentRunner = new AgentRunner({
         stepEvents,
         providerRegistry,

@@ -24,7 +24,7 @@ const path = require('path');
 const fs = require('fs');
 const { EventEmitter } = require('events');
 
-const PROTOCOL = 'kesatria/5';
+const PROTOCOL = 'kesatria/4';
 const POLL_WAIT_MS = 8000;
 const MAX_SESSION_EVENTS = 100;
 const MAX_RESPONSE_HISTORY = 100;
@@ -44,6 +44,9 @@ class KesatriaBridgeServer extends EventEmitter {
         authToken = '',
         approvalTimeoutMs = 10 * 60 * 1000,
         logger = () => {},
+        allowedOrigins = [],
+        runtimeDir = null,
+        bridgeId = null,
     } = {}) {
         super();
         this.port = port;
@@ -51,6 +54,11 @@ class KesatriaBridgeServer extends EventEmitter {
         this.authToken = authToken;
         this.approvalTimeoutMs = approvalTimeoutMs;
         this.logger = logger;
+        this.allowedOrigins = new Set(allowedOrigins);
+        this.bridgeId = bridgeId || crypto.randomUUID();
+        this.runtimeDir = runtimeDir;
+        this.actionRecords = new Map();
+        this.pairAttempts = new Map();
         this.startedAt = Date.now();
 
         this.sessions = new Map();      // sessionId -> { info, registeredAt, lastPollAt, events: [], waiters: Set }
@@ -74,11 +82,12 @@ class KesatriaBridgeServer extends EventEmitter {
             running: Boolean(t?.child && !t.child.killed && t.child.exitCode === null),
             url: t?.url || null,
             startedAt: t?.startedAt || null,
-            error: t?.error || null,
+            error: t?.error || this.lastTunnelError || null,
         };
     }
 
     startTunnel() {
+        if (!this.authToken || this.authToken.length < 24) return { ok: false, error: 'Set token bridge minimal 24 karakter sebelum membuka tunnel' };
         const current = this.tunnelStatus();
         if (current.running && current.url) return { ok: true, ...current, reused: true };
         if (current.running && !current.url) return { ok: true, ...current, reused: true };
@@ -91,7 +100,10 @@ class KesatriaBridgeServer extends EventEmitter {
 
         let child;
         try {
-            child = spawn(exe, ['tunnel', '--url', `http://127.0.0.1:${this.port}`, '--no-autoupdate'], {
+            this.lastTunnelError = null;
+            const tunnelHost = this.host === '0.0.0.0' ? '127.0.0.1' : this.host === '::' ? '[::1]' : this.host;
+            const tunnelPort = this.httpServer?.address()?.port || this.port;
+            child = spawn(exe, ['tunnel', '--url', `http://${tunnelHost}:${tunnelPort}`, '--no-autoupdate'], {
                 stdio: ['ignore', 'pipe', 'pipe'],
                 windowsHide: true,
             });
@@ -113,8 +125,9 @@ class KesatriaBridgeServer extends EventEmitter {
         };
         child.stdout.on('data', collect);
         child.stderr.on('data', collect);
-        child.on('error', (err) => { tunnel.error = err.message; this.logger('error', `cloudflared error: ${err.message}`); });
+        child.on('error', (err) => { tunnel.error = err.message; this.lastTunnelError = 'cloudflared gagal dijalankan; periksa instalasi dan izin executable'; this.logger('error', `cloudflared error: ${err.message}`); });
         child.on('close', (code) => {
+            if (code && !child.killed) this.lastTunnelError = `cloudflared berhenti dengan kode ${code}; periksa log bridge`;
             this.logger('warn', `cloudflared keluar (code=${code})${tunnel.url ? ` — tunnel ${tunnel.url} mati` : ''}`);
             this.emit('tunnel:stopped', { url: tunnel.url, code });
             if (this.tunnel === tunnel) this.tunnel = null;
@@ -179,9 +192,11 @@ class KesatriaBridgeServer extends EventEmitter {
     addSessionEvent(sessionId, event) {
         const session = this.getSession(sessionId);
         if (!session) return false;
+        event.eventId = event.eventId || createId('event');
         event.queuedAt = Date.now();
         session.events.push(event);
-        if (session.events.length > MAX_SESSION_EVENTS) session.events.splice(0, session.events.length - MAX_SESSION_EVENTS);
+        // Never drop accepted actions silently; submitAction enforces capacity.
+        session.events = session.events.filter(e => !e.request?.deadline || e.request.deadline > Date.now());
         const waiters = [...session.waiters];
         session.waiters.clear();
         waiters.forEach(resolve => resolve());
@@ -192,7 +207,7 @@ class KesatriaBridgeServer extends EventEmitter {
         const session = this.getSession(sessionId);
         if (!session) return null;
         const events = session.events;
-        session.events = [];
+        // Events stay until the extension acknowledges their handling.
         return events;
     }
 
@@ -210,37 +225,40 @@ class KesatriaBridgeServer extends EventEmitter {
 
     // ---------- remote actions (CLI/Hermes -> extension) ----------
 
-    submitAction({ sessionId, action, payload = {}, timeoutMs = null, wait = false, waitTimeoutMs = 120000 }) {
-        const target = sessionId || this.latestSessionId();
-        if (!target || !this.sessions.has(target)) {
-            return Promise.resolve({ ok: false, error: 'No registered extension session' });
+    submitAction({ sessionId, action, payload = {}, timeoutMs = 600000, wait = false, waitTimeoutMs = 610000, requestId, deadline }) {
+        const target = sessionId || (this.sessions.size === 1 ? this.latestSessionId() : null);
+        const session = this.sessions.get(target);
+        if (!session || !this.isSessionActive(session)) return Promise.resolve({ ok: false, error: 'Pilih session extension yang aktif' });
+        const id = requestId || createId('req');
+        const fingerprint = JSON.stringify({ target, action, payload });
+        const existing = this.actionRecords.get(id);
+        if (existing) {
+            if (existing.fingerprint !== fingerprint) return Promise.resolve({ ok: false, error: 'Request ID conflict' });
+            return Promise.resolve(existing.response ? { ok: true, requestId: id, response: existing.response } : { ok: true, requestId: id, pending: true });
         }
-        const requestId = createId('req');
-        this.addSessionEvent(target, {
-            type: 'action_request',
-            request: { request_id: requestId, action, payload, timeout_ms: timeoutMs },
-        });
-        this.logger('info', `Action queued for ${target}: ${action} (${requestId})`);
-        if (!wait) return Promise.resolve({ ok: true, requestId, sessionId: target });
-
+        if (session.events.filter(e => e.type === 'action_request').length >= MAX_SESSION_EVENTS) return Promise.resolve({ ok: false, error: 'Action queue full' });
+        const expiresAt = Math.min(deadline || Infinity, Date.now() + Math.min(900000, Math.max(1000, Number(timeoutMs) || 600000)));
+        this.actionRecords.set(id, { fingerprint, sessionId: target, deadline: expiresAt });
+        for (const [key, record] of this.actionRecords) if (record.deadline < Date.now() - 600000) this.actionRecords.delete(key);
+        this.addSessionEvent(target, { type: 'action_request', request: { request_id: id, action, payload, timeout_ms: timeoutMs, deadline: expiresAt } });
+        if (!wait) return Promise.resolve({ ok: true, requestId: id, sessionId: target });
         return new Promise(resolve => {
             const timer = setTimeout(() => {
-                if (this.responseWaiters.has(requestId)) {
-                    this.responseWaiters.delete(requestId);
-                    resolve({ ok: false, error: 'Timed out waiting for extension response', requestId });
-                }
-            }, Math.max(5000, waitTimeoutMs));
-            this.responseWaiters.set(requestId, response => {
-                clearTimeout(timer);
-                resolve({ ok: true, requestId, sessionId: target, response });
-            });
+                this.responseWaiters.delete(id);
+                this.addSessionEvent(target, { type: 'action_cancel', requestId: id });
+                resolve({ ok: false, error: 'Timed out waiting for extension response', requestId: id });
+            }, Math.max(1000, Math.min(waitTimeoutMs, expiresAt - Date.now())));
+            this.responseWaiters.set(id, response => { clearTimeout(timer); resolve({ ok: true, requestId: id, sessionId: target, response }); });
         });
     }
 
     handleExtensionResponse(body) {
         const requestId = body.request_id || body.requestId;
         if (!requestId) return { ok: false, error: 'request_id required' };
+        const expected = this.actionRecords.get(requestId);
+        if (!expected || body.session_id !== expected.sessionId) return { ok: false, error: 'Response session mismatch' };
         const record = { ...body, receivedAt: Date.now() };
+        expected.response = record;
         this.recentResponses.unshift(record);
         if (this.recentResponses.length > MAX_RESPONSE_HISTORY) this.recentResponses.pop();
         const waiter = this.responseWaiters.get(requestId);
@@ -260,6 +278,7 @@ class KesatriaBridgeServer extends EventEmitter {
             return { ok: false, error: 'Unknown session — extension belum register ke bridge' };
         }
         const id = body.requestId || body.request_id || createId('appr');
+        if (this.approvals.has(id)) return { ok: true, requestId: id, status: this.approvals.get(id).status };
         const now = Date.now();
         const approval = {
             id,
@@ -274,9 +293,10 @@ class KesatriaBridgeServer extends EventEmitter {
             createdAt: body.createdAt || now,
             decidedAt: null,
             decidedBy: null,
+            expiresAt: Math.min(body.expiresAt || Infinity, now + this.approvalTimeoutMs),
         };
         this.approvals.set(id, approval);
-        const timer = setTimeout(() => this.expireApproval(id), Math.max(5000, this.approvalTimeoutMs));
+        const timer = setTimeout(() => this.expireApproval(id), Math.max(1, approval.expiresAt - now));
         this.approvalTimers.set(id, timer);
 
         this.logger('info', `Approval requested: ${approval.actionId} (${id}) from ${sessionId}`);
@@ -313,6 +333,7 @@ class KesatriaBridgeServer extends EventEmitter {
         if (approval.status !== 'pending') {
             return { ok: false, error: `Approval already ${approval.status}`, status: approval.status };
         }
+        if (Date.now() >= approval.expiresAt) { this.expireApproval(requestId); return { ok: false, error: 'Approval expired' }; }
         const status = decision === 'approved' || decision === 'approve' || decision === 'yes'
             ? 'approved'
             : 'rejected';
@@ -348,7 +369,7 @@ class KesatriaBridgeServer extends EventEmitter {
     syncLocalDecision({ requestId, status, decidedBy }) {
         const approval = this.approvals.get(requestId);
         if (!approval || approval.status !== 'pending') return { ok: false };
-        approval.status = status === 'approved' ? 'approved' : 'rejected';
+        approval.status = ['approved', 'rejected', 'expired', 'cancelled'].includes(status) ? status : 'rejected';
         approval.decidedAt = Date.now();
         approval.decidedBy = decidedBy || 'local-dashboard';
         this.clearApprovalTimer(requestId);
@@ -358,20 +379,21 @@ class KesatriaBridgeServer extends EventEmitter {
 
     // ---------- pairing (Telegram) ----------
 
-    createPairCode() {
+    createPairCode(sessionId = null) {
         const code = crypto.randomBytes(3).toString('hex').toUpperCase(); // 6 chars
-        this.pairCodes.set(code, Date.now() + 10 * 60 * 1000);
+        this.pairCodes.set(code, { expiresAt: Date.now() + 10 * 60 * 1000, sessionId });
         return { code, expiresInMs: 10 * 60 * 1000 };
     }
 
     consumePairCode(code) {
-        const expiresAt = this.pairCodes.get(String(code || '').toUpperCase());
+        const pair = this.pairCodes.get(String(code || '').toUpperCase());
+        const expiresAt = pair?.expiresAt;
         if (!expiresAt || Date.now() > expiresAt) {
             this.pairCodes.delete(String(code || '').toUpperCase());
             return false;
         }
         this.pairCodes.delete(String(code || '').toUpperCase());
-        return true;
+        return pair;
     }
 
     // ---------- HTTP ----------
@@ -395,11 +417,27 @@ class KesatriaBridgeServer extends EventEmitter {
         const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
         const path = url.pathname.replace(/\/+$/, '') || '/';
         const method = req.method || 'GET';
+        const origin = req.headers.origin;
+        if (origin) {
+            if (!this.allowedOrigins.has(origin)) return this.sendJson(res, 403, { ok: false, error: 'Origin belum diizinkan di config.allowedOrigins' });
+            res.setHeader('Access-Control-Allow-Origin', origin);
+            res.setHeader('Vary', 'Origin');
+            res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+            res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, ngrok-skip-browser-warning, Bypass-Tunnel-Reminder');
+        }
+        if (method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+        if (path !== '/health' && !this.authorized(req)) return this.sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+
 
         let body = {};
         if (method === 'POST' || method === 'PUT') {
             const chunks = [];
-            for await (const chunk of req) chunks.push(chunk);
+            let size = 0;
+            for await (const chunk of req) {
+                size += chunk.length;
+                if (size > 1024 * 1024) return this.sendJson(res, 413, { ok: false, error: 'Request too large' });
+                chunks.push(chunk);
+            }
             body = safeParse(Buffer.concat(chunks).toString('utf8')) || {};
         }
 
@@ -409,11 +447,12 @@ class KesatriaBridgeServer extends EventEmitter {
                 return this.sendJson(res, 200, {
                     ok: true,
                     protocol: PROTOCOL,
-                    version: 'fase5.5',
+                    version: '4.0.0-beta.1',
+                    bridgeId: this.bridgeId,
                     uptimeMs: Date.now() - this.startedAt,
                     sessions: this.sessions.size,
                     approvalsPending: pending,
-                    extension: this.sessionSummary(),
+                    extension: this.authorized(req) ? this.sessionSummary() : undefined,
                 });
             }
 
@@ -421,12 +460,21 @@ class KesatriaBridgeServer extends EventEmitter {
                 return this.sendJson(res, 401, { ok: false, error: 'Unauthorized' });
             }
 
+            if (this.apiHandler && await this.apiHandler(req, res, path, body)) return;
+
+            if (path === '/ack' && method === 'POST') {
+                const session = this.getSession(body.sessionId);
+                if (session) session.events = session.events.filter(e => !(body.eventIds || []).includes(e.eventId));
+                return this.sendJson(res, 200, { ok: Boolean(session) });
+            }
+            if (path === '/sessions' && method === 'GET') return this.sendJson(res, 200, { ok: true, sessions: [...this.sessions].map(([id, s]) => ({ id, active: this.isSessionActive(s), ...s.info, lastPollAt: s.lastPollAt })) });
+
             if (path === '/register' && method === 'POST') {
                 const sessionId = url.searchParams.get('session') || body.session_id;
                 if (!sessionId) return this.sendJson(res, 400, { ok: false, error: 'session required' });
                 const session = this.getSession(sessionId, true);
                 const isNew = session.registeredAt === undefined || session.registeredAt < Date.now() - this.sessionActiveMs;
-                session.info = { protocol: body.protocol, client: body.client, mode: body.mode, capabilities: body.capabilities || [] };
+                session.info = { protocol: body.protocol, client: body.client, mode: body.mode, chatId: body.chatId, character: body.character, capabilities: body.capabilities || [] };
                 session.registeredAt = Date.now();
                 if (isNew || !this.isSessionActive(session)) this.emit('session:connected', { sessionId, ...session.info });
                 this.logger('info', `Session registered: ${sessionId} (${body.client || 'unknown'}, mode=${body.mode || '?'})`);
@@ -480,7 +528,7 @@ class KesatriaBridgeServer extends EventEmitter {
             }
 
             if (path === '/pair/code' && method === 'POST') {
-                return this.sendJson(res, 200, { ok: true, ...this.createPairCode() });
+                return this.sendJson(res, 200, { ok: true, ...this.createPairCode(body.sessionId) });
             }
 
             if (path === '/notify' && method === 'POST') {
@@ -521,7 +569,7 @@ class KesatriaBridgeServer extends EventEmitter {
 
     listen() {
         if (this.httpServer) return Promise.resolve();
-        this.httpServer = http.createServer((req, res) => void this.handle(req, res));
+        this.httpServer = http.createServer((req, res) => void this.handle(req, res).catch(error => { this.logger('error', error.message); if (!res.headersSent) this.sendJson(res, 400, { ok: false, error: 'Invalid request' }); else res.end(); }));
         return new Promise((resolve, reject) => {
             this.httpServer.once('error', reject);
             this.httpServer.listen(this.port, this.host, () => {
@@ -533,6 +581,7 @@ class KesatriaBridgeServer extends EventEmitter {
     }
 
     close() {
+        this.stopTunnel();
         for (const timer of this.approvalTimers.values()) clearTimeout(timer);
         this.approvalTimers.clear();
         if (this.httpServer) {

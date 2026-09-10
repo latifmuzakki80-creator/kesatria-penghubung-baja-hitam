@@ -1,3 +1,4 @@
+import { GenerationMonitor } from './generation-monitor.js';
 function dispatchInput(element) {
     element.dispatchEvent(new Event('input', { bubbles: true }));
     element.dispatchEvent(new Event('change', { bubbles: true }));
@@ -14,6 +15,7 @@ function findFirst(selectors) {
 export class SillyTavernAdapter {
     constructor(dependencies) {
         this.getContext = dependencies.getContext;
+        this.monitor = new GenerationMonitor(dependencies);
         this.generateQuietPrompt = dependencies.generateQuietPrompt;
         this.saveChat = dependencies.saveChat;
         this.reloadCurrentChat = dependencies.reloadCurrentChat;
@@ -23,17 +25,16 @@ export class SillyTavernAdapter {
         return this.getContext();
     }
 
-    async waitForGeneration({ timeoutMs = 120000, signal } = {}) {
+    async waitForGeneration({ timeoutMs = 120000, signal, baseline } = {}) {
         const startedAt = Date.now();
-
+        if (!baseline || !this.monitor.supported) throw new Error('Monitor generation tidak tersedia');
         while (Date.now() - startedAt < timeoutMs) {
-            if (signal?.aborted) throw new DOMException('Action aborted', 'AbortError');
+            signal?.throwIfAborted();
             const context = this.context();
-            if (!context.generating) {
-                await new Promise(resolve => setTimeout(resolve, 350));
-                if (!this.context().generating) return;
-            }
-            await new Promise(resolve => setTimeout(resolve, 350));
+            if (context.chatId !== baseline.chatId || context.chat !== baseline.chat) throw new Error('Chat berubah selama generation');
+            if (this.monitor.stopped > baseline.stopped) throw new Error('Generation dihentikan');
+            if (this.monitor.started > baseline.started && this.monitor.ended > baseline.ended && !this.monitor.active && Date.now() - this.monitor.lastEvent >= 800) return;
+            await new Promise(resolve => setTimeout(resolve, 100));
         }
 
         throw new Error('Generation did not finish before timeout');
@@ -59,27 +60,42 @@ export class SillyTavernAdapter {
     async sendAsUser(message, { waitForReply = true, signal } = {}) {
         const text = String(message || '').trim();
         if (!text) throw new Error('Message cannot be empty');
+        if (text.startsWith('/')) throw new Error('Slash command tidak diizinkan melalui aksi pesan roleplay');
 
         const textarea = document.getElementById('send_textarea');
         const sendButton = document.getElementById('send_but');
         if (!textarea || !sendButton) throw new Error('SillyTavern message composer is unavailable');
-        if (this.context().generating) throw new Error('SillyTavern is currently generating a response');
+        if (this.monitor.active || this.context().generating) throw new Error('SillyTavern is currently generating a response');
 
+        if (!this.monitor.supported) throw new Error('Event generation SillyTavern belum tersedia; reload extension');
+        if (typeof this.context().generate !== 'function') throw new Error('Native generation API tidak tersedia');
+        if (textarea.value.trim()) throw new Error('Composer berisi draf. Kirim atau kosongkan draf sebelum takeover');
+        const baseline = this.monitor.baseline();
+        signal?.throwIfAborted();
         textarea.value = text;
         dispatchInput(textarea);
-        sendButton.click();
-
-        if (waitForReply) await this.waitForGeneration({ signal });
-        return {
-            sentMessage: text,
-            reply: waitForReply ? this.lastAssistantMessage() : null,
-        };
+        const stop = () => this.context().stopGeneration?.();
+        signal?.addEventListener('abort', stop, { once: true });
+        try {
+            const generation = Promise.resolve(this.context().generate('normal', { signal }));
+            if (waitForReply) await generation; // includes the complete native group generation round
+            else void generation.catch(() => {});
+        } finally { signal?.removeEventListener('abort', stop); }
+        signal?.throwIfAborted();
+        return this.monitor.wait(baseline, text, { signal, waitForReply });
     }
 
-    async generateQuiet(prompt) {
+    async generateQuiet(prompt, { signal } = {}) {
         const text = String(prompt || '').trim();
         if (!text) throw new Error('Prompt cannot be empty');
-        const response = await this.generateQuietPrompt(text);
+        signal?.throwIfAborted();
+        if (this.monitor.active) throw new Error('SillyTavern sedang menghasilkan jawaban');
+        const stop = () => this.context().stopGeneration?.();
+        signal?.addEventListener('abort', stop, { once: true });
+        let response;
+        try { response = await this.generateQuietPrompt({ quietPrompt: text }); }
+        finally { signal?.removeEventListener('abort', stop); }
+        signal?.throwIfAborted();
         return { prompt: text, response };
     }
 
@@ -130,7 +146,7 @@ export class SillyTavernAdapter {
             chat: {
                 id: context.chatId || null,
                 messageCount: (context.chat || []).length,
-                isGenerating: Boolean(context.generating),
+                isGenerating: Boolean(this.monitor.active || context.generating),
             },
         };
     }
@@ -143,35 +159,40 @@ export class SillyTavernAdapter {
             persona: context.name1 || null,
             chatId: context.chatId || null,
             messageCount: (context.chat || []).length,
-            generating: Boolean(context.generating),
+            generating: Boolean(this.monitor.active || context.generating),
             timestamp: new Date().toISOString(),
         };
     }
 
     async stopGeneration() {
-        if (!this.context().generating) return { stopped: false, reason: 'No active generation' };
+        if (!this.monitor.active && !this.context().generating) return { stopped: false, reason: 'No active generation' };
+        if (typeof this.context().stopGeneration === 'function') { this.context().stopGeneration(); return { stopped: true }; }
         const button = findFirst(['#mes_stop', '#stop_but', '.mes_stop', '[data-action="stop-generation"]']);
         if (!button) throw new Error('Stop-generation control is unavailable in this SillyTavern version');
         button.click();
         return { stopped: true };
     }
 
-    async continueGeneration() {
-        if (this.context().generating) throw new Error('A generation is already running');
-        const button = findFirst(['#mes_continue', '#option_continue', '[data-action="continue"]']);
-        if (!button) throw new Error('Continue control is unavailable in this SillyTavern version');
-        button.click();
-        await this.waitForGeneration();
-        return { continued: true, reply: this.lastAssistantMessage() };
+    async runGenerationControl(selectors, options = {}) {
+        if (this.monitor.active || this.context().generating) throw new Error('A generation is already running');
+        if (!this.monitor.supported) throw new Error('Monitor generation tidak tersedia');
+        const button = findFirst(selectors);
+        if (!button) throw new Error('Generation control is unavailable in this SillyTavern version');
+        const baseline = this.monitor.baseline();
+        options.signal?.throwIfAborted();
+        const stop = () => this.context().stopGeneration?.();
+        options.signal?.addEventListener('abort', stop, { once: true });
+        try { button.click(); await this.waitForGeneration({ ...options, baseline }); }
+        finally { options.signal?.removeEventListener('abort', stop); }
+        return this.lastAssistantMessage();
     }
 
-    async regenerate() {
-        if (this.context().generating) throw new Error('A generation is already running');
-        const button = findFirst(['#option_regenerate', '#regenerate_button', '[data-action="regenerate"]']);
-        if (!button) throw new Error('Regenerate control is unavailable in this SillyTavern version');
-        button.click();
-        await this.waitForGeneration();
-        return { regenerated: true, reply: this.lastAssistantMessage() };
+    async continueGeneration(options) {
+        return { continued: true, reply: await this.runGenerationControl(['#mes_continue', '#option_continue', '[data-action="continue"]'], options) };
+    }
+
+    async regenerate(options) {
+        return { regenerated: true, reply: await this.runGenerationControl(['#option_regenerate', '#regenerate_button', '[data-action="regenerate"]'], options) };
     }
 
     async save() {
@@ -218,7 +239,7 @@ export class SillyTavernAdapter {
         const text = String(content || '').trim();
         if (!text) throw new Error('Message cannot be empty');
         const context = this.context();
-        if (context.generating) throw new Error('SillyTavern is currently generating a response');
+        if (this.monitor.active || context.generating) throw new Error('SillyTavern is currently generating a response');
 
         let name = context.name2 || 'Character';
         if (characterName) {
@@ -264,7 +285,7 @@ export class SillyTavernAdapter {
         const text = String(content || '').trim();
         if (!text) throw new Error('Message cannot be empty');
         const context = this.context();
-        if (context.generating) throw new Error('SillyTavern is currently generating a response');
+        if (this.monitor.active || context.generating) throw new Error('SillyTavern is currently generating a response');
 
         const message = this.buildMessage({ name: 'System', content: text, isSystem: true });
         context.chat.push(message);
