@@ -3,10 +3,11 @@
  */
 
 export class AgentRunner {
-    constructor({ stepEvents, providerRegistry, sillyTavern }) {
+    constructor({ stepEvents, providerRegistry, sillyTavern, executeAction }) {
         this.stepEvents = stepEvents;
         this.providerRegistry = providerRegistry;
         this.sillyTavern = sillyTavern;
+        this.executeAction = executeAction;
     }
 
     /**
@@ -140,18 +141,9 @@ export class AgentRunner {
     }
 
     async sendToSillyTavern(content, sendAs, options = {}) {
-        if (sendAs === 'user') {
-            return await this.sillyTavern.sendAsUser(content, { waitForReply: options.waitForReply !== false });
-        }
-
-        if (sendAs === 'character') {
-            return await this.sillyTavern.sendAsCharacter(content, { characterName: options.characterName || null });
-        }
-
-        if (sendAs === 'narrator') {
-            return await this.sillyTavern.sendAsNarrator(content);
-        }
-
-        throw new Error(`Unknown sendAs target: ${sendAs}`);
+        if (!this.executeAction) throw new Error('Takeover requires the permission-aware action executor');
+        const action = { user: 'chat.send_as_user', character: 'chat.send_as_character', narrator: 'chat.send_as_narrator' }[sendAs];
+        if (!action) throw new Error('Unknown send target');
+        return this.executeAction(action, { message: content, characterName: options.characterName, waitForReply: options.waitForReply !== false });
     }
 }

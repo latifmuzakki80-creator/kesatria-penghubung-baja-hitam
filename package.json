@@ -1,0 +1,17 @@
+{
+  "name": "kesatria-penghubung-baja-hitam",
+  "version": "4.0.0-beta.1",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node bridge/start.js",
+    "check": "node tests/check-syntax.cjs",
+    "preview": "node tests/preview.cjs",
+    "test": "node --test tests/v4-core.test.cjs tests/v4-runtime.test.cjs",
+    "test:legacy": "node tests/fase4-integration.test.js",
+    "test:bridge": "node tests/fase5-e2e.test.js"
+  },
+  "type": "module"
+}

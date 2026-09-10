@@ -1,40 +1,42 @@
 <div id="kesatria-v3-root">
-    <button id="kesatria-launcher" class="kesatria-launcher" type="button" aria-label="Open Kesatria Command Center" title="Kesatria Command Center · Drag to move">
+    <button id="kesatria-launcher" class="kesatria-launcher" type="button" aria-label="Buka ruang kerja Kesatria" title="Kesatria Workspace · Geser untuk memindahkan">
         <span class="kesatria-launcher-glow"></span>
         <span class="kesatria-launcher-icon">⚔️</span>
         <span class="kesatria-launcher-pulse" data-kesatria-bridge-status data-status="offline"></span>
     </button>
 
-    <dialog id="kesatria-modal-overlay" class="kesatria-modal-overlay" aria-label="Kesatria Command Center">
-        <section class="kesatria-app" role="dialog" aria-modal="true" aria-label="Kesatria Command Center">
+    <dialog id="kesatria-modal-overlay" class="kesatria-modal-overlay" aria-label="Kesatria Workspace">
+        <section class="kesatria-app" role="dialog" aria-modal="true" aria-label="Kesatria Workspace">
             <header class="kesatria-app-header">
                 <div class="kesatria-brand">
                     <div class="kesatria-brand-mark">⚔️</div>
                     <div>
-                        <h2>Kesatria Command Center</h2>
-                        <p>Local-first SillyTavern control · v3.6.0</p>
+                        <h2>Kesatria Workspace</h2>
+                        <p>BAJA HITAM / AGENT WORKSPACE / v4 beta</p>
                     </div>
                 </div>
                 <div class="kesatria-header-actions">
                     <div class="kesatria-connection-pill" data-kesatria-bridge-status data-status="offline">Offline</div>
-                    <button type="button" class="kesatria-icon-button" data-kesatria-close aria-label="Close">✕</button>
+                    <button type="button" class="kesatria-icon-button" data-kesatria-close aria-label="Tutup">✕</button>
                 </div>
             </header>
 
             <div class="kesatria-app-body">
-                <nav class="kesatria-sidebar" aria-label="Kesatria navigation">
-                    <button type="button" class="kesatria-nav-item is-active" data-kesatria-tab="overview"><span>◫</span><b>Overview</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="commands"><span>⌘</span><b>Commands</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="queue"><span>≡</span><b>Queue</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="activity"><span>◌</span><b>Activity</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="connection"><span>⇄</span><b>Connection</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="providers"><span>⚡</span><b>Providers</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="runs"><span>▶</span><b>Runs</b></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="approvals"><span>🛡</span><b>Approvals</b><em id="kesatria-approvals-badge" class="kesatria-approvals-badge" style="display:none"></em></button>
-                    <button type="button" class="kesatria-nav-item" data-kesatria-tab="settings"><span>⚙</span><b>Settings</b></button>
+                <nav class="kesatria-sidebar" aria-label="Navigasi Kesatria">
+<button type="button" class="kesatria-nav-item is-active" data-kesatria-tab="overview"><span>◫</span><b>Beranda</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="roleplay"><span>✦</span><b>Roleplay</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="jobs"><span>▤</span><b>Pekerjaan</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="providers"><span>◈</span><b>Penyedia</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="connection"><span>⇄</span><b>Koneksi</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="improvement"><span>⌘</span><b>Self-improvement</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="approvals"><span>◇</span><b>Persetujuan</b><em id="kesatria-approvals-badge" class="kesatria-approvals-badge" style="display:none"></em></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="commands"><span>⚡</span><b>Aksi lokal</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="queue"><span>≡</span><b>Antrean</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="activity"><span>◌</span><b>Aktivitas</b></button>
+<button type="button" class="kesatria-nav-item " data-kesatria-tab="settings"><span>⚙</span><b>Pengaturan</b></button>
                     <div class="kesatria-sidebar-footer">
                         <span>Ctrl/⌘ + K</span>
-                        <small>Command palette</small>
+                        <small>Pencarian aksi</small>
                     </div>
                 </nav>
 
@@ -42,48 +44,50 @@
                     <section class="kesatria-page is-active" data-kesatria-page="overview">
                         <div class="kesatria-page-heading">
                             <div>
-                                <span class="kesatria-eyebrow">SYSTEM OVERVIEW</span>
-                                <h3>Black Steel Control Surface</h3>
-                                <p>Run SillyTavern commands locally or receive them securely through the bridge.</p>
+                                <span class="kesatria-eyebrow">RUANG KENDALI KAMU</span>
+                                <h3>Cerita berjalan. Kamu memegang kendali.</h3>
+                                <p>Hubungkan dunia roleplay, model pilihanmu, dan Telegram dalam satu ruang kerja.</p>
                             </div>
                         </div>
 
+<div class="k4-welcome-bar"><span id="k4-live" class="k4-status">Perlu koneksi</span><span id="k4-current-stage">Siap untuk pekerjaan berikutnya</span><button type="button" class="kesatria-primary-button" data-kesatria-tab="roleplay">Mulai takeover ↗</button></div>
+<div id="k4-connection-detail" class="k4-connection-detail">Hubungkan bridge dari halaman Koneksi untuk mengaktifkan pekerjaan dan Telegram.</div>
                         <div class="kesatria-character-hero">
                             <div id="kesatria-active-avatar" class="kesatria-character-avatar">👤</div>
                             <div class="kesatria-character-copy">
-                                <span>ACTIVE CONTEXT</span>
-                                <strong id="kesatria-active-character">No character</strong>
-                                <small id="kesatria-active-meta">Waiting for SillyTavern context…</small>
+                                <span>KARAKTER AKTIF</span>
+                                <strong id="kesatria-active-character">Belum ada karakter</strong>
+                                <small id="kesatria-active-meta">Menunggu chat SillyTavern…</small>
                             </div>
-                            <button type="button" class="kesatria-secondary-button" data-kesatria-action="character.info">Inspect</button>
+                            <button type="button" class="kesatria-secondary-button" data-kesatria-action="character.info">Detail</button>
                         </div>
 
                         <div class="kesatria-stat-grid">
-                            <article class="kesatria-stat-card"><span>Mode</span><strong id="kesatria-overview-mode">hybrid</strong><small>Local / remote policy</small></article>
+                            <article class="kesatria-stat-card"><span>Mode</span><strong id="kesatria-overview-mode">hybrid</strong><small>Izin lokal dan bridge</small></article>
                             <article class="kesatria-stat-card"><span>Bridge</span><strong id="kesatria-overview-bridge">Offline</strong><small id="kesatria-overview-latency">-- ms</small></article>
-                            <article class="kesatria-stat-card"><span>Messages</span><strong id="kesatria-overview-messages">0</strong><small id="kesatria-overview-character">No character</small></article>
-                            <article class="kesatria-stat-card"><span>Active queue</span><strong id="kesatria-overview-queue">0</strong><small>Serialized execution</small></article>
+                            <article class="kesatria-stat-card"><span>Pesan</span><strong id="kesatria-overview-messages">0</strong><small id="kesatria-overview-character">Belum ada karakter</small></article>
+                            <article class="kesatria-stat-card"><span>Antrean aktif</span><strong id="kesatria-overview-queue">0</strong><small>Dijalankan bergantian</small></article>
                         </div>
 
                         <div class="kesatria-section-heading">
-                            <div><h4>Quick commands</h4><p>These commands run directly inside SillyTavern.</p></div>
-                            <button type="button" class="kesatria-text-button" data-kesatria-tab="commands">View all</button>
+                            <div><h4>Aksi cepat</h4><p>Jalankan aksi langsung pada chat aktif.</p></div>
+                            <button type="button" class="kesatria-text-button" data-kesatria-tab="commands">Lihat semua</button>
                         </div>
                         <div class="kesatria-quick-grid">
-                            <button type="button" class="kesatria-quick-card" data-kesatria-action="chat.send_as_user"><span>➤</span><strong>Send as User</strong><small>Direct local composer</small></button>
-                            <button type="button" class="kesatria-quick-card" data-kesatria-action="generation.quiet"><span>✦</span><strong>Quiet Generate</strong><small>Private generation</small></button>
-                            <button type="button" class="kesatria-quick-card" data-kesatria-action="chat.history"><span>📖</span><strong>Read History</strong><small>Current conversation</small></button>
-                            <button type="button" class="kesatria-quick-card" data-kesatria-action="system.status"><span>◉</span><strong>System Status</strong><small>Live diagnostics</small></button>
+                            <button type="button" class="kesatria-quick-card" data-kesatria-action="chat.send_as_user"><span>➤</span><strong>Kirim sebagai user</strong><small>Kirim ke chat aktif</small></button>
+                            <button type="button" class="kesatria-quick-card" data-kesatria-action="generation.quiet"><span>✦</span><strong>Prompt privat</strong><small>Tanpa menambah pesan chat</small></button>
+                            <button type="button" class="kesatria-quick-card" data-kesatria-action="chat.history"><span>📖</span><strong>Baca riwayat</strong><small>Percakapan saat ini</small></button>
+                            <button type="button" class="kesatria-quick-card" data-kesatria-action="system.status"><span>◉</span><strong>Status sistem</strong><small>Kondisi terkini</small></button>
                         </div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="commands">
                         <div class="kesatria-page-heading">
-                            <div><span class="kesatria-eyebrow">LOCAL ACTION REGISTRY</span><h3>Commands</h3><p>Every capability is registered, permission-aware, and queue-backed.</p></div>
+                            <div><span class="kesatria-eyebrow">AKSI PADA CHAT AKTIF</span><h3>Aksi lokal</h3><p>Pilih aksi. Izin dan antrean berlaku sebelum eksekusi.</p></div>
                         </div>
                         <label class="kesatria-search-box">
                             <span>⌕</span>
-                            <input id="kesatria-command-search" type="search" placeholder="Search commands, IDs, or categories…" autocomplete="off">
+                            <input id="kesatria-command-search" type="search" placeholder="Cari nama, ID, atau kategori aksi…" autocomplete="off">
                             <kbd>⌘K</kbd>
                         </label>
                         <div id="kesatria-command-list" class="kesatria-command-list"></div>
@@ -91,33 +95,33 @@
 
                     <section class="kesatria-page" data-kesatria-page="queue">
                         <div class="kesatria-page-heading is-row">
-                            <div><span class="kesatria-eyebrow">SERIALIZED EXECUTION</span><h3>Action Queue</h3><p>Local and remote requests share one observable execution pipeline.</p></div>
-                            <button id="kesatria-clear-queue" type="button" class="kesatria-secondary-button">Clear completed</button>
+                            <div><span class="kesatria-eyebrow">SATU AKSI PADA SATU WAKTU</span><h3>Antrean aksi</h3><p>Pantau aksi lokal dan bridge, termasuk yang masih menunggu izin.</p></div>
+                            <button id="kesatria-clear-queue" type="button" class="kesatria-secondary-button">Bersihkan yang selesai</button>
                         </div>
                         <div id="kesatria-queue-list" class="kesatria-queue-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="activity">
                         <div class="kesatria-page-heading is-row">
-                            <div><span class="kesatria-eyebrow">AUDIT TRAIL</span><h3>Activity</h3><p>Connection, queue, local action, and remote action events.</p></div>
-                            <button id="kesatria-clear-activity" type="button" class="kesatria-secondary-button">Clear activity</button>
+                            <div><span class="kesatria-eyebrow">CATATAN AKTIVITAS</span><h3>Aktivitas</h3><p>Riwayat koneksi, antrean, dan hasil eksekusi.</p></div>
+                            <button id="kesatria-clear-activity" type="button" class="kesatria-secondary-button">Bersihkan aktivitas</button>
                         </div>
                         <div id="kesatria-activity-list" class="kesatria-activity-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="connection">
                         <div class="kesatria-page-heading">
-                            <div><span class="kesatria-eyebrow">HERMES / OPENCLAW</span><h3>Bridge Connection</h3><p>The bridge is optional. Local commands remain available without it.</p></div>
+                            <div><span class="kesatria-eyebrow">LOKAL, LAN, DAN URL GLOBAL</span><h3>Koneksi bridge</h3><p>Bridge mengaktifkan pekerjaan agen dan Telegram. Aksi lokal tersedia saat bridge offline.</p></div>
                         </div>
 
                         <div class="kesatria-connection-banner">
                             <div class="kesatria-orbit"><span></span><i></i></div>
                             <div>
-                                <small>BRIDGE STATE</small>
+                                <small>STATUS BRIDGE</small>
                                 <strong data-kesatria-bridge-status data-status="offline">Offline</strong>
                                 <span data-kesatria-latency>-- ms</span>
                             </div>
-                            <button id="kesatria-bridge-toggle" type="button" class="kesatria-primary-button">Connect Bridge</button>
+                            <button id="kesatria-bridge-toggle" type="button" class="kesatria-primary-button">Hubungkan bridge</button>
                         </div>
                         <div id="kesatria-endpoint-active" class="kesatria-endpoint-chip" style="display:none"></div>
 
@@ -125,94 +129,97 @@
                             <label class="kesatria-field is-wide"><span>🏠 Bridge URL Lokal (utama — langsung, tanpa tunnel)</span><input id="kesatria-bridge-url-local" type="url" placeholder="http://127.0.0.1:8787" autocomplete="off"></label>
                             <label class="kesatria-field is-wide"><span>☁️ Bridge URL Remote (cadangan — Cloudflare tunnel, antar perangkat)</span><div class="kesatria-field-row"><input id="kesatria-bridge-url-remote" type="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="off"><button type="button" class="kesatria-secondary-button" data-kesatria-tunnel-fetch title="Ambil URL tunnel aktif dari bridge">☁️ Ambil URL Tunnel</button></div></label>
                             <label class="kesatria-field is-wide"><span>Bridge URL lama (legacy, opsional)</span><input id="kesatria-bridge-url" type="url" placeholder="https://your-bridge.example.com" autocomplete="off"></label>
-                            <label class="kesatria-field"><span>Operating Mode</span><select id="kesatria-mode"><option value="local">Local only</option><option value="hybrid">Hybrid</option><option value="bridge">Bridge only</option></select></label>
-                            <label class="kesatria-field"><span>Polling interval</span><div class="kesatria-input-unit"><input id="kesatria-polling-interval" type="number" min="750" max="30000" step="250"><em>ms</em></div></label>
-                            <label class="kesatria-field is-wide"><span>Authentication Token</span><input id="kesatria-auth-token" type="password" placeholder="Optional bearer token" autocomplete="new-password"></label>
-                            <label class="kesatria-field is-wide"><span>Telegram Pairing Code</span><div class="kesatria-field-row"><input id="kesatria-bridge-pair-code" type="text" readonly placeholder="Klik Generate, lalu /start &lt;KODE&gt; ke bot"><button type="button" class="kesatria-secondary-button" data-kesatria-bridge-pair>Generate</button></div></label>
-                            <label class="kesatria-field is-wide"><span>Session ID</span><div class="kesatria-field-row"><input id="kesatria-session-id" type="text" readonly><button id="kesatria-reset-session" type="button" class="kesatria-secondary-button">Regenerate</button></div></label>
+                            <label class="kesatria-field"><span>Mode operasi</span><select id="kesatria-mode"><option value="local">Lokal saja</option><option value="hybrid">Hybrid</option><option value="bridge">Bridge saja</option></select></label>
+                            <label class="kesatria-field"><span>Jeda pemeriksaan</span><div class="kesatria-input-unit"><input id="kesatria-polling-interval" type="number" min="750" max="30000" step="250"><em>ms</em></div></label>
+                            <label class="kesatria-field is-wide"><span>Token autentikasi</span><input id="kesatria-auth-token" type="password" placeholder="Token dari bridge/config.json" autocomplete="new-password"></label>
+                            <label class="kesatria-field is-wide"><span>Kode pairing Telegram</span><div class="kesatria-field-row"><input id="kesatria-bridge-pair-code" type="text" readonly placeholder="Klik Buat kode, lalu /start &lt;KODE&gt; ke bot"><button type="button" class="kesatria-secondary-button" data-kesatria-bridge-pair>Buat kode</button></div></label>
+                            <label class="kesatria-field is-wide"><span>Session ID</span><div class="kesatria-field-row"><input id="kesatria-session-id" type="text" readonly><button id="kesatria-reset-session" type="button" class="kesatria-secondary-button">Buat ulang</button></div></label>
                         </div>
-                        <div class="kesatria-form-actions"><button id="kesatria-test-bridge" type="button" class="kesatria-secondary-button">Test connection</button><button id="kesatria-save-settings" type="button" class="kesatria-primary-button">Save connection</button></div>
+<div class="k4-settings"><h4>URL global & Telegram</h4><p id="k4-tunnel-url">Tunnel belum aktif</p><div class="kesatria-button-row"><button type="button" class="kesatria-secondary-button" data-v4="tunnel-start">Buat URL Cloudflare</button><button type="button" class="kesatria-secondary-button" data-v4="tunnel-copy">Salin URL</button><button type="button" class="kesatria-secondary-button" data-v4="tunnel-stop">Matikan</button></div><p>Localhost menunjuk perangkat yang membuka browser. Untuk ponsel ke komputer pada Wi-Fi yang sama, gunakan IP LAN komputer. Isi token dan izinkan origin SillyTavern pada konfigurasi bridge. URL global tidak diperlukan hanya untuk menerima perintah bot.</p></div>
+                        <div class="kesatria-form-actions"><button id="kesatria-test-bridge" type="button" class="kesatria-secondary-button">Tes koneksi</button><button id="kesatria-save-settings" type="button" class="kesatria-primary-button">Simpan koneksi</button></div>
                     </section>
 
-                    <section class="kesatria-page" data-kesatria-page="providers">
-                        <div class="kesatria-page-heading is-row">
-                            <div><span class="kesatria-eyebrow">LLM PROVIDERS</span><h3>Model Providers</h3><p>Manage saved providers for agent runs and chat.</p></div>
-                            <button id="kesatria-add-provider" type="button" class="kesatria-primary-button">Add provider</button>
-                        </div>
-
-                        <div id="kesatria-provider-list" class="kesatria-provider-list"></div>
-
-                        <div id="kesatria-provider-form" class="kesatria-provider-form" style="display:none">
-                            <h4 id="kesatria-provider-form-title">Add Provider</h4>
-                            <div class="kesatria-form-grid">
-                                <label class="kesatria-field"><span>Type</span><select id="kesatria-provider-type"><option value="openai-compat">OpenAI-compatible</option><option value="sillytavern">SillyTavern (active preset)</option><option value="gemini">Google Gemini</option><option value="hermes-bridge">Hermes Terminal</option></select></label>
-                                <label class="kesatria-field"><span>Name</span><input id="kesatria-provider-name" type="text" placeholder="VansRouter"></label>
-                                <label class="kesatria-field is-wide" data-provider-field="baseUrl"><span>Base URL</span><input id="kesatria-provider-baseurl" type="url" placeholder="http://127.0.0.1:20128/v1"></label>
-                                <label class="kesatria-field is-wide" data-provider-field="apiKey"><span>API Key</span><input id="kesatria-provider-apikey" type="password" placeholder="sk-..." autocomplete="new-password"></label>
-                                <label class="kesatria-field" data-provider-field="defaultModel"><span>Default Model</span><input id="kesatria-provider-model" type="text" placeholder="ax/glm-5.2"></label>
-                            </div>
-                            <div class="kesatria-form-actions">
-                                <button id="kesatria-provider-cancel" type="button" class="kesatria-secondary-button">Cancel</button>
-                                <button id="kesatria-provider-test" type="button" class="kesatria-secondary-button">Test</button>
-                                <button id="kesatria-provider-save" type="button" class="kesatria-primary-button">Save provider</button>
-                            </div>
-                        </div>
-                    </section>
-
+<section class="kesatria-page" data-kesatria-page="providers">
+<div class="kesatria-page-heading"><span class="kesatria-eyebrow">MODEL UNTUK SETIAP PEKERJAAN</span><h3>Pilih kemampuan agenmu.</h3><p>Model karakter tetap mengikuti SillyTavern. Pilih pengendali, pelapor Telegram, dan model perbaikan di sini.</p></div>
+<div id="k4-roles" class="kesatria-form-grid"></div><div id="k4-profiles" class="k4-grid"></div>
+<details class="k4-settings" open><summary>Tambah / edit penyedia</summary>
+<form id="k4-provider-form" class="kesatria-form-grid"><input id="k4-provider-id" name="id" type="hidden">
+<label class="kesatria-field"><span>Nama profil</span><input name="name" required placeholder="Model pilihanku"></label>
+<label class="kesatria-field"><span>Jenis koneksi</span><select name="type"><option value="openai-compat">OpenAI-compatible</option><option value="gemini">Google Gemini</option><option value="sillytavern">Preset aktif SillyTavern</option></select></label>
+<label class="kesatria-field is-wide"><span>Base URL · untuk OpenAI-compatible</span><input name="baseUrl" type="url" placeholder="https://penyedia.example/v1"></label>
+<label class="kesatria-field"><span>Model · untuk API langsung</span><input name="defaultModel" placeholder="ID model dari penyedia"></label>
+<label class="kesatria-field"><span>API key · kosong saat edit = pertahankan</span><input name="apiKey" type="password" autocomplete="new-password"></label>
+<label class="kesatria-field"><span>Batas output token</span><input name="maxTokens" type="number" value="2048" min="64" max="16000"></label>
+<label class="kesatria-field"><span>Timeout (ms)</span><input name="timeoutMs" type="number" value="120000" min="5000" max="600000"></label>
+<div class="kesatria-button-row is-wide"><button type="submit" class="kesatria-primary-button">Simpan penyedia</button><button type="button" class="kesatria-secondary-button" data-v4="provider-new">Profil baru</button><button type="button" class="kesatria-secondary-button" data-v4="provider-migrate">Pindahkan profil versi lama</button></div>
+</form><p>Tes respons menggunakan sedikit token. Key disimpan pada host bridge. Provider SillyTavern memerlukan extension aktif. Hermes belum tersedia.</p></details>
+</section>
+<section class="kesatria-page" data-kesatria-page="roleplay">
+<div class="kesatria-page-heading"><span class="kesatria-eyebrow">GILIRAN BERIKUTNYA, SESUAI ARAHMU</span><h3>Kendalikan persona user.</h3><p>Berikan arah cerita. Agen menulis pesan user dan menunggu karakter menyelesaikan balasannya.</p></div>
+<form id="k4-roleplay-form" class="k4-composer"><label class="kesatria-field"><span>Instruksi atau pesan</span><textarea id="k4-instruction" required rows="6" placeholder="Contoh: Dekati gerbang dengan hati-hati dan tanyakan kepada penjaga tentang kota ini."></textarea></label>
+<div class="kesatria-form-grid"><label class="kesatria-field"><span>Mode pekerjaan</span><select id="k4-rp-kind"><option value="takeover">Model mengambil alih user</option><option value="send">Kirim teks saya sebagai user</option><option value="assistant">Tanya asisten Telegram</option></select></label>
+<label class="kesatria-field"><span>Penyedia untuk pekerjaan ini</span><select id="k4-rp-provider"><option value="">Ikuti peran pekerjaan</option></select></label>
+<label class="kesatria-field"><span>Jumlah giliran (maks. 5)</span><input id="k4-turns" type="number" min="1" max="5" value="1"></label></div>
+<div class="k4-composer-footer"><p>Setiap giliran mengirim satu pesan. Gunakan Hentikan dari halaman Pekerjaan untuk membatalkan.</p><button type="submit" class="kesatria-primary-button">Jalankan pekerjaan ↗</button></div></form>
+<div class="k4-explainer"><span>01 · Susun pesan user</span><span>02 · Pantau balasan karakter</span><span>03 · Laporan ke Telegram</span></div>
+</section>
+<section class="kesatria-page" data-kesatria-page="jobs"><div class="kesatria-page-heading is-row"><div><span class="kesatria-eyebrow">PROGRES YANG BISA DIIKUTI</span><h3>Pekerjaan</h3><p>Status berdasarkan eksekusi dan balasan yang terverifikasi.</p></div><button type="button" class="kesatria-secondary-button" data-v4="refresh">Perbarui</button></div><div id="k4-jobs" class="k4-stack"></div></section>
+<section class="kesatria-page" data-kesatria-page="improvement"><div class="kesatria-page-heading"><span class="kesatria-eyebrow">BANGUN KESATRIA YANG LEBIH BAIK</span><h3>Self-improvement</h3><p>Usulkan perubahan, periksa kode dan hasil tes, lalu terapkan dengan backup.</p></div>
+<form id="k4-improve-form" class="k4-composer"><label class="kesatria-field"><span>Apa yang ingin diperbaiki?</span><textarea id="k4-improve-goal" rows="4" required placeholder="Jelaskan masalah atau perubahan yang diinginkan secara spesifik."></textarea></label><div class="k4-composer-footer"><p>Proposal diuji dalam sandbox Docker. Apply tetap memerlukan persetujuanmu.</p><button type="submit" class="kesatria-primary-button">Buat usulan perbaikan</button></div></form><div id="k4-proposals" class="k4-stack"></div></section>
                     <section class="kesatria-page" data-kesatria-page="runs">
                         <div class="kesatria-page-heading is-row">
                             <div><span class="kesatria-eyebrow">AGENT RUNS</span><h3>Runs</h3><p>Visible progress for model-driven actions.</p></div>
-                            <button id="kesatria-clear-runs" type="button" class="kesatria-secondary-button">Clear completed</button>
+                            <button id="kesatria-clear-runs" type="button" class="kesatria-secondary-button">Bersihkan yang selesai</button>
                         </div>
                         <div id="kesatria-runs-list" class="kesatria-runs-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="approvals">
                         <div class="kesatria-page-heading is-row">
-                            <div><span class="kesatria-eyebrow">PERMISSION GATE</span><h3>Approvals</h3><p>High-risk actions wait here until you decide. No answer in 10 minutes = expired.</p></div>
+                            <div><span class="kesatria-eyebrow">TINJAU SEBELUM MENJALANKAN</span><h3>Persetujuan</h3><p>Aksi berisiko menunggu keputusanmu. Persetujuan berakhir saat batas waktu aksi atau izin tercapai.</p></div>
                             <div class="kesatria-button-row">
-                                <button id="kesatria-refresh-audit" type="button" class="kesatria-secondary-button">Refresh</button>
-                                <button id="kesatria-clear-audit" type="button" class="kesatria-secondary-button">Clear audit</button>
+                                <button id="kesatria-refresh-audit" type="button" class="kesatria-secondary-button">Perbarui</button>
+                                <button id="kesatria-clear-audit" type="button" class="kesatria-secondary-button">Bersihkan riwayat</button>
                             </div>
                         </div>
 
-                        <h4 class="kesatria-section-label">Pending requests</h4>
+                        <h4 class="kesatria-section-label">Permintaan menunggu</h4>
                         <div id="kesatria-approvals-list" class="kesatria-approvals-list"></div>
 
-                        <h4 class="kesatria-section-label">Action scopes</h4>
-                        <p class="kesatria-scope-hint">always-allow = skip approval · ask-every-time = wait for approval · never = block</p>
+                        <h4 class="kesatria-section-label">Aturan per aksi</h4>
+                        <p class="kesatria-scope-hint">Selalu izinkan = tanpa pertanyaan · Selalu tanyakan = tunggu persetujuan · Blokir = tolak aksi</p>
                         <div id="kesatria-scope-list" class="kesatria-scope-list"></div>
 
-                        <h4 class="kesatria-section-label">Audit trail</h4>
+                        <h4 class="kesatria-section-label">Riwayat keputusan</h4>
                         <div id="kesatria-audit-list" class="kesatria-audit-list"></div>
                     </section>
 
                     <section class="kesatria-page" data-kesatria-page="settings">
                         <div class="kesatria-page-heading">
-                            <div><span class="kesatria-eyebrow">POLICY & EXPERIENCE</span><h3>Settings</h3><p>Control startup behavior, diagnostics, motion, and remote capabilities.</p></div>
+                            <div><span class="kesatria-eyebrow">IZIN DAN PREFERENSI</span><h3>Pengaturan</h3><p>Atur koneksi otomatis, tampilan, dan akses aksi.</p></div>
                         </div>
 
                         <div class="kesatria-settings-stack">
                             <article class="kesatria-settings-card">
-                                <div><h4>Runtime</h4><p>General extension behavior.</p></div>
-                                <label class="kesatria-toggle-row"><span><strong>Auto-connect</strong><small>Start the bridge when SillyTavern loads.</small></span><input id="kesatria-auto-connect" type="checkbox"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Debug logging</strong><small>Write detailed diagnostics to the browser console.</small></span><input id="kesatria-debug-mode" type="checkbox"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Reduce motion</strong><small>Disable nonessential UI animation.</small></span><input id="kesatria-reduced-motion" type="checkbox"><i></i></label>
+                                <div><h4>Runtime</h4><p>Perilaku extension saat digunakan.</p></div>
+                                <label class="kesatria-toggle-row"><span><strong>Hubungkan otomatis</strong><small>Hubungkan ke bridge saat SillyTavern dibuka.</small></span><input id="kesatria-auto-connect" type="checkbox"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Log debug</strong><small>Tulis detail diagnosis di konsol browser.</small></span><input id="kesatria-debug-mode" type="checkbox"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Kurangi animasi</strong><small>Matikan animasi tambahan.</small></span><input id="kesatria-reduced-motion" type="checkbox"><i></i></label>
                             </article>
 
                             <article class="kesatria-settings-card">
-                                <div><h4>Remote permissions</h4><p>These scopes only apply to Hermes/OpenClaw requests.</p></div>
-                                <label class="kesatria-toggle-row"><span><strong>System read</strong><small>Status and diagnostics.</small></span><input type="checkbox" data-kesatria-permission="system.read"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Chat read</strong><small>History and last response.</small></span><input type="checkbox" data-kesatria-permission="chat.read"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Character read</strong><small>Character and persona metadata.</small></span><input type="checkbox" data-kesatria-permission="character.read"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Chat write</strong><small>Send messages as the user.</small></span><input type="checkbox" data-kesatria-permission="chat.write"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Run generation</strong><small>Quiet, continue, and regenerate actions.</small></span><input type="checkbox" data-kesatria-permission="generation.run"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Stop generation</strong><small>Interrupt an active generation.</small></span><input type="checkbox" data-kesatria-permission="generation.stop"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Save chat</strong><small>Persist the active conversation.</small></span><input type="checkbox" data-kesatria-permission="system.save"><i></i></label>
-                                <label class="kesatria-toggle-row"><span><strong>Create characters</strong><small>Character card creation via API. Off by default.</small></span><input type="checkbox" data-kesatria-permission="character.write"><i></i></label>
+                                <div><h4>Izin aksi</h4><p>Berlaku untuk aksi lokal dan bridge, termasuk pekerjaan Telegram.</p></div>
+                                <label class="kesatria-toggle-row"><span><strong>Baca sistem</strong><small>Status dan diagnosis.</small></span><input type="checkbox" data-kesatria-permission="system.read"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Baca chat</strong><small>Riwayat dan balasan terakhir.</small></span><input type="checkbox" data-kesatria-permission="chat.read"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Baca karakter</strong><small>Informasi karakter dan persona.</small></span><input type="checkbox" data-kesatria-permission="character.read"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Tulis chat</strong><small>Kirim pesan sebagai user, karakter, atau narator.</small></span><input type="checkbox" data-kesatria-permission="chat.write"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Jalankan model</strong><small>Prompt privat, lanjutkan, atau buat ulang balasan.</small></span><input type="checkbox" data-kesatria-permission="generation.run"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Hentikan model</strong><small>Hentikan proses jawaban aktif.</small></span><input type="checkbox" data-kesatria-permission="generation.stop"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Simpan chat</strong><small>Simpan percakapan aktif.</small></span><input type="checkbox" data-kesatria-permission="system.save"><i></i></label>
+                                <label class="kesatria-toggle-row"><span><strong>Buat karakter</strong><small>Buat kartu karakter. Nonaktif secara default.</small></span><input type="checkbox" data-kesatria-permission="character.write"><i></i></label>
                             </article>
                         </div>
-                        <div class="kesatria-form-actions"><button id="kesatria-save-policy" type="button" class="kesatria-primary-button">Save settings</button></div>
+                        <div class="kesatria-form-actions"><button id="kesatria-save-policy" type="button" class="kesatria-primary-button">Simpan pengaturan</button></div>
                     </section>
                 </main>
             </div>
@@ -220,19 +227,18 @@
 
     <div id="kesatria-command-dialog" class="kesatria-sheet" aria-hidden="true">
         <div class="kesatria-sheet-card">
-            <div class="kesatria-sheet-header"><div><span>RUN LOCAL COMMAND</span><h3 id="kesatria-dialog-title">Command</h3></div><button id="kesatria-close-dialog" type="button" class="kesatria-icon-button">✕</button></div>
+            <div class="kesatria-sheet-header"><div><span>JALANKAN AKSI LOKAL</span><h3 id="kesatria-dialog-title">Aksi</h3></div><button id="kesatria-close-dialog" type="button" class="kesatria-icon-button">✕</button></div>
             <label class="kesatria-field"><span id="kesatria-dialog-label">Input</span><textarea id="kesatria-dialog-input" rows="7"></textarea></label>
-            <div class="kesatria-form-actions"><button id="kesatria-dialog-cancel" type="button" class="kesatria-secondary-button">Cancel</button><button id="kesatria-dialog-run" type="button" class="kesatria-primary-button">Queue command</button></div>
+            <div class="kesatria-form-actions"><button id="kesatria-dialog-cancel" type="button" class="kesatria-secondary-button">Batal</button><button id="kesatria-dialog-run" type="button" class="kesatria-primary-button">Jalankan aksi</button></div>
         </div>
     </div>
 
     <aside id="kesatria-result-panel" class="kesatria-result-panel">
-        <div class="kesatria-result-header"><div><span>COMMAND RESULT</span><h3 id="kesatria-result-title">Result</h3></div><button id="kesatria-close-result" type="button" class="kesatria-icon-button">✕</button></div>
+        <div class="kesatria-result-header"><div><span>HASIL AKSI</span><h3 id="kesatria-result-title">Hasil</h3></div><button id="kesatria-close-result" type="button" class="kesatria-icon-button">✕</button></div>
         <pre id="kesatria-result-content"></pre>
-        <button id="kesatria-result-copy" type="button" class="kesatria-secondary-button">Copy JSON</button>
+        <button id="kesatria-result-copy" type="button" class="kesatria-secondary-button">Salin JSON</button>
     </aside>
 
     <div id="kesatria-toast-host" class="kesatria-toast-host" aria-live="polite"></div>
     </dialog>
 </div>
-

@@ -1,11 +1,35 @@
 # Changelog
 
-## v3.6.0 — Fase 5.6: Tunnel dari Bot + UI Refresh
+## 4.0.0-beta.1 â€” Ruang kerja, Telegram, dan self-improvement
+
+### Ditambahkan
+- UI baja hitam/emas dengan navigasi roleplay, penyedia, pekerjaan, koneksi, persetujuan, dan review patch.
+- Runtime bridge untuk profil model per peran, job persisten, monitor jawaban, dan outbox notifikasi.
+- Self-improvement dengan allowlist file, tes Docker terisolasi, persetujuan hash patch, backup di luar extension, dan rollback.
+- Dokumentasi setup/migrasi, matriks QA, tes portabel, serta workflow CI Node 22/24.
+
+### Diperbaiki
+- Event approval tidak lagi tertahan oleh aksi yang sedang menunggu persetujuan; seluruh event batch diproses dan diakui.
+- Timeout/cancel dan izin yang dicabut tidak dapat dihidupkan kembali oleh approval terlambat; target chat diperiksa ulang.
+- Reconnect 404 mendaftarkan session kembali. Hasil tersimpan mencegah replay aksi hanya karena respons jaringan hilang.
+- Token default acak, CORS origin eksplisit, body terbatas, redirect ditolak, dan identitas bridge diperiksa sebelum pindah jalur.
+- Takeover membaca percakapan terbaru, mempertahankan draf user, menolak slash command, serta menunggu putaran generation native selesai.
+- Telegram memeriksa private chat dan identitas pengguna, membatasi pairing, menampilkan payload panjang lengkap, dan memisahkan kontrol dari generation job.
+
+### Migrasi dan batas beta
+- Perbarui bridge dan extension bersama: protocol sekarang kesatria/4. Pairing lama perlu diulang.
+- Teks Telegram biasa menjadi pertanyaan asisten; gunakan /send atau /takeover untuk menulis chat.
+- Izin aksi berlaku untuk sumber lokal dan bridge. Profil lama dipindahkan ke host bridge setelah konfirmasi.
+- Hermes/Vertex, streaming bot, ACL per session, dan resume job otomatis belum tersedia.
+- Uji visual dan integrasi SillyTavern/Telegram/provider/Cloudflare/Docker nyata masih wajib sebelum rilis; lihat ROADMAP.md.
+
+
+## v3.6.0 â€” Fase 5.6: Tunnel dari Bot + UI Refresh
 
 ### Added
-- **Tunnel Cloudflare dari bot**: perintah `/tunnel` + tombol menu "?? Tunnel Cloudflare" — bridge spawn cloudflared portable (ridge/tools/), URL *.trycloudflare.com otomatis terdeteksi, tombol Nyalakan/Matikan/Refresh inline. Tidak perlu bikin URL manual lagi.
+- **Tunnel Cloudflare dari bot**: perintah `/tunnel` + tombol menu "?? Tunnel Cloudflare" â€” bridge spawn cloudflared portable (ridge/tools/), URL *.trycloudflare.com otomatis terdeteksi, tombol Nyalakan/Matikan/Refresh inline. Tidak perlu bikin URL manual lagi.
 - Endpoint bridge: POST /tunnel/start, GET /tunnel/status, POST /tunnel/stop + event 	unnel:started.
-- Extension: tombol "?? Ambil URL Tunnel" di tab Connection — ambil URL tunnel aktif dari bridge, isi otomatis ke field Bridge URL Remote, langsung tersimpan.
+- Extension: tombol "?? Ambil URL Tunnel" di tab Connection â€” ambil URL tunnel aktif dari bridge, isi otomatis ke field Bridge URL Remote, langsung tersimpan.
 - **UI refresh layer (v3.6.0)**: palet baja hitam baru (aksen emas hangat), header gradien + teks emas, kartu terangkat saat hover, connection pill berdenyut saat connected, launcher glow, scrollbar emas, focus ring input. Honor Reduce motion.
 
 ### Fixed

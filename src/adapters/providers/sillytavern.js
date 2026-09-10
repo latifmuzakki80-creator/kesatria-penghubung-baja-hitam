@@ -39,7 +39,7 @@ export class SillyTavernProvider {
             })
             .join('\n\n');
 
-        const response = await this.generateQuietPrompt(prompt);
+        const response = await this.generateQuietPrompt({ quietPrompt: prompt });
         return {
             content: response || '',
             usage: null,

@@ -1,21 +1,25 @@
 'use strict';
 /* E2E test Fase 5 — bridge HTTP flow tanpa SillyTavern */
-const BASE = 'http://127.0.0.1:8787';
+const { KesatriaBridgeServer } = require('../bridge/server');
+const server = new KesatriaBridgeServer({ port: 0, authToken: 'e2e-local-test-only' });
+let BASE;
 const results = [];
 function check(name, ok, detail = '') { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); }
 
 async function api(path, opts = {}) {
-    const res = await fetch(BASE + path, { headers: { 'Content-Type': 'application/json' }, ...opts });
+    const res = await fetch(BASE + path, { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer e2e-local-test-only' }, ...opts });
     return { status: res.status, body: await res.json() };
 }
 
 (async () => {
+    await server.listen();
+    BASE = 'http://127.0.0.1:' + server.httpServer.address().port;
     // 1. health
     let r = await api('/health');
-    check('health', r.status === 200 && r.body.ok && r.body.protocol === 'kesatria/5', `sessions=${r.body.sessions} pending=${r.body.approvalsPending}`);
+    check('health', r.status === 200 && r.body.ok && r.body.protocol === 'kesatria/4', `sessions=${r.body.sessions} pending=${r.body.approvalsPending}`);
 
     // 2. register session (simulasi extension)
-    r = await api('/register?session=test-session-1', { method: 'POST', body: JSON.stringify({ protocol: 'kesatria/5', client: 'e2e-test', mode: 'hybrid', capabilities: ['chat.send_as_character'] }) });
+    r = await api('/register?session=test-session-1', { method: 'POST', body: JSON.stringify({ protocol: 'kesatria/4', client: 'e2e-test', mode: 'hybrid', capabilities: ['chat.send_as_character'] }) });
     check('register', r.status === 200 && r.body.ok, r.body.sessionId || r.body.error);
 
     // 3. push approval (simulasi extension forward)
@@ -47,7 +51,7 @@ async function api(path, opts = {}) {
     const actionEvt = (r.body.events || []).find(e => e.type === 'action_request');
     check('action queued + polled', Boolean(actionEvt) && actionEvt.request.action === 'system.status', actionEvt ? actionEvt.request.request_id : 'no action event');
     if (actionEvt) {
-        await api('/response', { method: 'POST', body: JSON.stringify({ request_id: actionEvt.request.request_id, status: 'success', data: { ok: 1 } }) });
+        await api('/response', { method: 'POST', body: JSON.stringify({ request_id: actionEvt.request.request_id, session_id: 'test-session-1', status: 'success', data: { ok: 1 } }) });
     }
     const actionResult = await actionPromise;
     check('action wait resolves via /response', actionResult.body.ok && actionResult.body.response?.data?.ok === 1, JSON.stringify(actionResult.body.response?.data || actionResult.body.error));
@@ -58,5 +62,6 @@ async function api(path, opts = {}) {
 
     const failed = results.filter(x => !x.ok);
     console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+    server.close();
     process.exit(failed.length ? 1 : 0);
-})().catch(err => { console.error('E2E FAILED:', err); process.exit(1); });
+})().catch(err => { console.error('E2E FAILED:', err); server.close(); process.exit(1); });

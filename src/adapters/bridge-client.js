@@ -17,15 +17,22 @@ function trimUrl(url = '') {
  * Failover hanya untuk kegagalan jaringan; error HTTP (404/401) tidak pindah jalur.
  */
 export class BridgeClient {
-    constructor({ getSettings, onRequest, onState, logger } = {}) {
+    constructor({ getSettings, onRequest, onEvent, onState, logger } = {}) {
         this.getSettings = getSettings;
         this.onRequest = onRequest;
+        this.onEvent = onEvent;
+        this.inFlight = new Set();
+        this.completed = new Set();
+        this.controllers = new Set();
+        this.epoch = 0;
         this.onState = onState || (() => {});
         this.logger = logger || (() => {});
         this.running = false;
         this.timer = null;
         this.controller = null;
         this.failureCount = 0;
+        this.bridgeId = null;
+        this.verifiedEndpoints = new Map();
         this.activeEndpoint = null; // URL yang sedang dipakai
         this.state = {
             status: 'offline',
@@ -73,18 +80,38 @@ export class BridgeClient {
             ? [this.activeEndpoint, ...endpoints.filter(url => url !== this.activeEndpoint)]
             : endpoints;
 
+        const epoch = this.epoch;
+        const method = String(options.method || 'GET').toUpperCase();
+        let requestId;
+        try { requestId = JSON.parse(options.body || '{}').requestId; } catch { /* not a replayable JSON command */ }
+        const replayable = method === 'GET' || ['/register', '/ack', '/response', '/approval/request', '/approval/sync'].includes(path)
+            || path === '/v4/jobs/start' && Boolean(requestId);
         let lastNetworkError = null;
         for (const baseUrl of order) {
+            let requestSent = false;
             const controller = new AbortController();
+            if (epoch !== this.epoch) throw new DOMException('Connection stopped', 'AbortError');
             this.controller = controller;
+            this.controllers.add(controller);
             const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
             const startedAt = performance.now();
 
             try {
+                // Validate alternative URLs against the same bridge before sending the bearer token.
+                if (!this.verifiedEndpoints.has(baseUrl)) {
+                    const healthResponse = await fetch(`${baseUrl}/health`, { signal: controller.signal, headers: { Accept: 'application/json' }, redirect: 'error' });
+                    if (!healthResponse.ok) throw new Error('Endpoint bridge health gagal');
+                    const health = await healthResponse.json();
+                    if (!health.bridgeId) throw new Error('Bridge v4 diperlukan');
+                    if (this.bridgeId && health.bridgeId !== this.bridgeId) throw new Error('URL alternatif mengarah ke bridge berbeda');
+                    this.bridgeId = health.bridgeId; this.verifiedEndpoints.set(baseUrl, health.bridgeId);
+                }
+                requestSent = true;
                 const response = await fetch(`${baseUrl}${path}`, {
                     ...options,
                     headers: this.headers(options.headers),
                     signal: controller.signal,
+                    redirect: 'error',
                 });
 
                 const latency = Math.round(performance.now() - startedAt);
@@ -98,7 +125,9 @@ export class BridgeClient {
                         this.setState({ activeEndpoint: baseUrl });
                         this.logger('info', `Bridge endpoint switched: ${baseUrl}`);
                     }
-                    throw new Error(data?.message || `Bridge HTTP ${response.status}`);
+                    const error = new Error(data?.error || data?.message || `Bridge HTTP ${response.status}`);
+                    error.status = response.status;
+                    throw error;
                 }
 
                 if (this.activeEndpoint !== baseUrl) {
@@ -110,9 +139,11 @@ export class BridgeClient {
             } catch (error) {
                 const isNetworkError = error.name === 'TypeError' || error.name === 'AbortError';
                 if (!isNetworkError) throw error;
+                if (requestSent && !replayable) throw new Error('Hasil permintaan belum dapat dipastikan. Periksa status sebelum mencoba lagi.', { cause: error });
                 lastNetworkError = error;
                 this.logger('warn', `Endpoint ${baseUrl} tidak tembus (${error.message}); coba jalur lain…`);
             } finally {
+                this.controllers.delete(controller);
                 clearTimeout(timeoutId);
                 if (this.controller === controller) this.controller = null;
             }
@@ -128,9 +159,11 @@ export class BridgeClient {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                protocol: 'kesatria/3',
+                protocol: 'kesatria/4',
                 client: 'sillytavern-extension',
                 mode: settings.mode,
+                chatId: settings.chatId,
+                character: settings.character,
                 capabilities: settings.capabilities || [],
             }),
         });
@@ -146,6 +179,7 @@ export class BridgeClient {
         const settings = this.getSettings();
         if (!this.endpoints().length) throw new Error('Bridge URL is empty');
 
+        this.epoch += 1;
         this.running = true;
         this.failureCount = 0;
         this.setState({ status: 'connecting', lastError: '' });
@@ -160,7 +194,9 @@ export class BridgeClient {
     }
 
     stop({ silent = false } = {}) {
+        this.epoch += 1;
         this.running = false;
+        for (const controller of this.controllers) controller.abort();
         clearTimeout(this.timer);
         this.timer = null;
         this.controller?.abort();
@@ -204,20 +240,36 @@ export class BridgeClient {
                 try { await this.register(); } catch { /* coba lagi di poll berikutnya */ }
             }
 
-            if (data?.has_pending_request && data.request) {
-                await this.onRequest(data.request);
-            }
-
-            for (const event of (Array.isArray(data?.events) ? data.events : [])) {
-                if (event?.type === 'action_request') continue; // sudah lewat data.request
-                try { this.onEvent?.(event); } catch (err) {
-                    this.logger('error', `Event handler failed: ${err.message}`);
-                }
+            const events = Array.isArray(data?.events) ? data.events : [];
+            if (!events.some(e => e.type === 'action_request') && data?.request) events.push({ type: 'action_request', request: data.request });
+            const ack = async event => {
+                if (event.eventId) await this.fetchJson('/ack', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sessionId: settings.sessionId, eventIds: [event.eventId] }),
+                });
+            };
+            for (const event of events) {
+                const id = event.eventId || event.request?.request_id;
+                if (this.completed.has(id)) { void ack(event).catch(() => {}); continue; }
+                if (this.inFlight.has(id)) continue;
+                this.inFlight.add(id);
+                // Receiving approval/cancel must never wait for the action it controls.
+                void Promise.resolve().then(() => event.type === 'action_request'
+                    ? this.onRequest(event.request) : this.onEvent?.(event))
+                    .then(async () => {
+                        this.completed.add(id);
+                        if (this.completed.size > 500) this.completed.delete(this.completed.values().next().value);
+                        await ack(event);
+                    }).catch(err => this.logger('error', `Event: ${err.message}`))
+                    .finally(() => this.inFlight.delete(id));
             }
 
             this.schedule(Math.max(750, Number(settings.pollingInterval) || 2000));
         } catch (error) {
             if (!this.running) return;
+            if (error.status === 404) {
+                try { await this.register(); this.schedule(0); return; } catch { /* show registration failure next poll */ }
+            }
             this.failureCount += 1;
             const base = Math.max(1000, Number(settings.pollingInterval) || 2000);
             const backoff = Math.min(30000, base * (2 ** Math.min(this.failureCount - 1, 4)));
@@ -228,11 +280,12 @@ export class BridgeClient {
     }
 
     async sendResponse(payload) {
-        await this.fetchJson('/response', {
+        const { data } = await this.fetchJson('/response', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
+        if (!data?.ok) throw new Error(data?.error || 'Bridge menolak hasil aksi');
     }
 
     /**

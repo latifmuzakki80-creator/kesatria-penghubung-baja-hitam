@@ -1,7 +1,7 @@
 // Structural + functional integration test (no SillyTavern runtime available)
 const { execSync } = require('child_process');
 const fs = require('fs');
-const path = 'C:/Users/P14S/Desktop/kesatria-penghubung-baja-hitam';
+const path = require('path').resolve(__dirname, '..');
 
 const results = [];
 function check(name, ok, detail = '') { results.push({ name, ok, detail }); }
@@ -9,7 +9,7 @@ function check(name, ok, detail = '') { results.push({ name, ok, detail }); }
 const index = fs.readFileSync(path + '/index.js', 'utf8');
 check('import PermissionQueue', index.includes("import { PermissionQueue } from './src/core/permission-queue.js'"));
 check('import AuditLog', index.includes("import { AuditLog } from './src/core/audit-log.js'"));
-check('approvalGate wired to registry', index.includes('beforeExecute: ({ action, payload, source }) => approvalGate(action, payload, source)'));
+check('approvalGate wired to registry', index.includes('beforeExecute: ({ action, payload, source, execution }) => approvalGate(action, payload, source, execution)'));
 check('auditLog instantiated', index.includes('new AuditLog({'));
 check('permissionQueue instantiated', index.includes('new PermissionQueue({'));
 check('renderApprovals exists', index.includes('function renderApprovals'));
