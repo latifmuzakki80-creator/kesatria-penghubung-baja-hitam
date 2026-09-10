@@ -1,0 +1,12 @@
+const listeners = new Map();
+export const event_types = Object.fromEntries(['APP_READY','CHAT_CHANGED','MESSAGE_RECEIVED','GENERATION_STARTED','GENERATION_ENDED','GENERATION_STOPPED'].map(k=>[k,k]));
+export const eventSource = { on(type,fn){const items=listeners.get(type)||[];items.push(fn);listeners.set(type,items)}, removeListener(type,fn){listeners.set(type,(listeners.get(type)||[]).filter(f=>f!==fn))}, async emit(type,...args){for(const fn of listeners.get(type)||[])await fn(...args)} };
+export const saveSettingsDebounced = () => {};
+export const saveChat = async () => {};
+export const reloadCurrentChat = async () => {};
+export const generateQuietPrompt = async ({quietPrompt}) => 'Ringkasan fixture: karakter telah selesai menjawab. ' + (quietPrompt ? '' : 'PROMPT MISSING');
+const chat = [{name:'Aruna',mes:'Gerbang kota berdiri di hadapanmu.',is_user:false}];
+let generating=false;
+const context = { chat,chatId:'fixture-chat',name1:'Abi',name2:'Aruna',characters:[{name:'Aruna',description:'Penjaga gerbang',avatar:'aruna.png'}],characterId:0,groups:[],getRequestHeaders:()=>({'Content-Type':'application/json'}),chatMetadata:{},saveSettingsDebounced,addOneMessage:message=>{document.getElementById('chat').innerHTML+='<div class="mes last_mes"><div class="mes_text"></div></div>';document.querySelector('#chat .mes:last-child .mes_text').textContent=message.mes},stopGeneration:()=>{generating=false;void eventSource.emit(event_types.GENERATION_STOPPED)}};
+context.generate = async (type,{signal}={}) => {generating=true;await eventSource.emit(event_types.GENERATION_STARTED,type);chat.push({name:'Abi',is_user:true,mes:document.getElementById('send_textarea').value});document.getElementById('send_textarea').value='';await new Promise(r=>setTimeout(r,500));signal?.throwIfAborted();chat.push({name:'Aruna',is_user:false,mes:'Selamat datang. Penjaga membuka gerbang dan mempersilakanmu masuk ke kota.'});await eventSource.emit(event_types.MESSAGE_RECEIVED,chat.length-1,type);generating=false;await eventSource.emit(event_types.GENERATION_ENDED,chat.length)};
+export const getContext = () => ({...context,generating});

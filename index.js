@@ -22,6 +22,7 @@ import { ProviderRegistry } from './src/core/providers/registry.js';
 import { StepEvents } from './src/core/step-events.js';
 import { PermissionQueue } from './src/core/permission-queue.js';
 import { AuditLog } from './src/core/audit-log.js';
+import { mountWorkspace } from './src/ui/workspace.js';
 import { AgentRunner } from './src/agent/runner.js';
 
 const EXTENSION_KEY = 'kesatria';
@@ -1695,6 +1696,7 @@ async function initializeInternal() {
     renderApprovals();
     renderAudit();
     renderScopes();
+    mountWorkspace({ root: document.getElementById('kesatria-v3-root'), bridge, getSettings: settings, saveSettings, toast: showToast });
     ensureInterfaceMounted();
     bindDirectOpenControls();
 
