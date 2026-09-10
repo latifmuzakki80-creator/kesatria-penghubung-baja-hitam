@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const { KesatriaBridgeServer } = require('./server');
 const crypto = require('crypto');
+const { attachRuntime } = require('./runtime/api');
 const { KesatriaTelegramBot } = require('./telegram-bot');
 
 const CONFIG_PATH = path.join(__dirname, 'config.json');
@@ -163,6 +164,7 @@ async function main() {
         },
     });
 
+    attachRuntime(server, { dataDir: path.join(__dirname, 'data'), projectRoot: config.projectRoot, backupDir: config.backupDir });
 
     server.on('approval:created', approval => {
         console.log(`[approval] NEW ${approval.actionId} (${approval.id})`);
